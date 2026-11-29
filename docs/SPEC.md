@@ -9,9 +9,10 @@ si hay trial no pago, cash sin recibo o si firman los 88 días. Esa info hoy viv
 - Admin: vos (moderación).
 
 ## MVP — 3 flujos
-1. **Buscar** un negocio por nombre (autocomplete de Google Places, restringido a AU).
-2. **Explorar en mapa**: mapa de Google (ya muestra todos los negocios). Click en cualquier POI → ficha.
-   Los negocios con reseñas se marcan con pin propio.
+1. **Buscar** un negocio por nombre (autocomplete sobre nuestra tabla `businesses`, pg_trgm).
+2. **Explorar en mapa**: MapLibre + tiles de OpenFreeMap, con los negocios de nuestra DB como pines
+   (clusters; destacados los que tienen reseñas). Click → ficha.
+   Si el negocio no existe: botón "Agregar negocio" (queda `pending` para moderación).
 3. **Leer y dejar reseña** en la ficha del negocio.
 
 ## Reseña (hechos, no opiniones sobre personas)
@@ -29,10 +30,13 @@ si hay trial no pago, cash sin recibo o si firman los 88 días. Esa info hoy viv
 - Anonimato: nunca se muestra nombre/email del autor; "empleado actual" sin fecha.
 - Copy: nunca "escrachar/denunciar/vengarse". Encuadre: condiciones laborales.
 
-## Datos de Google (respetar términos)
-- Se guarda `google_place_id` indefinidamente (permitido).
-- Nombre/dirección/lat-lng: caché con `refreshed_at`; job mensual re-consulta (límite 30 días).
-- Mapa siempre de Google cuando se usa contenido de Places + atribución.
+## Datos de negocios (Foursquare OS Places, Apache 2.0)
+- Import a Supabase de POIs de Australia, filtrado por categorías útiles (hospitality, alojamiento,
+  agro, retail, turismo) y sin `date_closed`. Arranque: región piloto (límite 500 MB del plan free).
+- Se guarda `fsq_place_id`, nombre, dirección, categoría, `location` (PostGIS). Re-import mensual.
+- Negocios creados por usuarios: `source='user'`, `status='pending'` hasta moderación.
+- Atribución visible: "Places data © Foursquare (Apache 2.0)" + "© OpenStreetMap contributors / OpenFreeMap".
+- Costo $0, sin tarjeta, sin API keys de mapas.
 
 ## Fuera de alcance (v2)
 Respuestas del empleador, job board, pagos, verificación por payslip, app nativa, notificaciones,
@@ -45,8 +49,8 @@ multi-país, i18n (MVP en inglés).
 0. Scaffold + deploy vacío en Vercel + Supabase conectado.
 1. Schema SQL + RLS + seed.
 2. Auth (Google + magic link).
-3. Búsqueda (Places Autocomplete) + ficha de negocio (upsert por place_id).
-4. Mapa (click en POI → ficha; pines propios).
+3. Import Foursquare (script `scripts/import-fsq`) + búsqueda + ficha de negocio.
+4. Mapa MapLibre (pines/clusters → ficha) + "Agregar negocio".
 5. Form de reseña → `pending` (+ Turnstile).
 6. Admin: cola de moderación + `/reportar` + `/terminos`.
 7. Agregados en ficha + SEO básico (páginas de negocio indexables).

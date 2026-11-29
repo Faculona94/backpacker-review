@@ -5,7 +5,7 @@ Reseñas de condiciones laborales para backpackers en Australia. Spec: @docs/SPE
 ## Stack
 - Next.js (última estable, App Router) + TypeScript strict + Tailwind + shadcn/ui
 - Supabase: Postgres + PostGIS + Auth + RLS
-- Google Maps Platform: Maps JS + Places (New)
+- Datos de negocios: Foursquare OS Places (import propio). Mapa: MapLibre GL + OpenFreeMap
 - Vercel (deploy), Cloudflare Turnstile (anti-spam)
 
 ## Comandos
@@ -24,7 +24,7 @@ Reseñas de condiciones laborales para backpackers en Australia. Spec: @docs/SPE
 - Nunca exponer autor. "Empleado actual" se muestra sin fecha.
 - `/reportar` y `/terminos` siempre en el footer.
 - Copy sobre hechos; nunca "escrachar/denunciar/vengarse". Sin tags de texto libre.
-- Google: guardar solo `google_place_id` permanente; demás datos con `refreshed_at` (≤30 días).
+- Atribución Foursquare + OpenStreetMap siempre visible en mapa y fichas. Nada de Google Maps.
 
 ## Forma de trabajo
 - Una fase de SPEC por sesión. Plan primero, código después del OK.
