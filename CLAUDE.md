@@ -1,0 +1,32 @@
+# BackpackerReview
+
+Reseñas de condiciones laborales para backpackers en Australia. Spec: @docs/SPEC.md (leer solo si la tarea lo requiere).
+
+## Stack
+- Next.js (última estable, App Router) + TypeScript strict + Tailwind + shadcn/ui
+- Supabase: Postgres + PostGIS + Auth + RLS
+- Google Maps Platform: Maps JS + Places (New)
+- Vercel (deploy), Cloudflare Turnstile (anti-spam)
+
+## Comandos
+`npm run dev` · `npm run build` · `npm run lint` · `npm run typecheck` · `npx supabase db push`
+
+## Convenciones
+- Sin `any`. Server Components por defecto; `"use client"` solo con interacción.
+- Mutaciones con Server Actions + validación Zod en el server.
+- Enums y tags en `src/lib/constants.ts`; en DB se guarda el slug, nunca el label.
+- Migraciones SQL en `supabase/migrations/`; nunca editar una migración ya aplicada.
+- Commits: `feat|fix|chore(scope): descripción`.
+
+## Reglas críticas (no romper)
+- `reviews.status`: `pending | published | removed`; toda reseña nace `pending`.
+- Agregados solo sobre `published`. RLS: el público solo lee `published`.
+- Nunca exponer autor. "Empleado actual" se muestra sin fecha.
+- `/reportar` y `/terminos` siempre en el footer.
+- Copy sobre hechos; nunca "escrachar/denunciar/vengarse". Sin tags de texto libre.
+- Google: guardar solo `google_place_id` permanente; demás datos con `refreshed_at` (≤30 días).
+
+## Forma de trabajo
+- Una fase de SPEC por sesión. Plan primero, código después del OK.
+- Al terminar: `typecheck` + `lint` en verde antes de commitear.
+- No construir nada de "Fuera de alcance".
