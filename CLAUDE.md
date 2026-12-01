@@ -28,6 +28,7 @@ Reseñas de condiciones laborales para backpackers en Australia. Spec: @docs/SPE
 - Atribución Foursquare + OpenStreetMap siempre visible en mapa y fichas. Nada de Google Maps.
 
 ## Forma de trabajo
-- Una fase de SPEC por sesión. Plan primero, código después del OK.
-- Al terminar: `typecheck` + `lint` en verde antes de commitear.
+- Seguir el protocolo de `docs/RUNBOOK.md`: una fase por sesión, branch `fase-N-<nombre>`, plan → OK → código → PR.
+- Criterio: lo más simple que cumpla el "Listo cuando". Nada de abstracciones especulativas ni features fuera de la fase.
+- Ante ambigüedad real o conflicto con SPEC: preguntar. Ante detalles menores: decidir, anotarlo en el PR y seguir.
 - No construir nada de "Fuera de alcance".
