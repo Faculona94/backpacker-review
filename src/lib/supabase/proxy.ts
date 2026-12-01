@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
+import type { Database } from "./database.types";
 import { getSupabaseEnv } from "./env";
 
 /** Refreshes the Supabase auth session cookie on every request. */
@@ -9,7 +10,7 @@ export async function updateSession(request: NextRequest) {
   const env = getSupabaseEnv();
   if (!env) return response;
 
-  const supabase = createServerClient(env.url, env.publishableKey, {
+  const supabase = createServerClient<Database>(env.url, env.publishableKey, {
     cookies: {
       getAll() {
         return request.cookies.getAll();
