@@ -33,9 +33,9 @@ Prompt de arranque: **"Fase N del RUNBOOK."** Todo lo demás está acá y en CLA
 - **Listo cuando:** login y logout funcionan en el preview.
 
 ## Fase 3 — Negocios + búsqueda
-- `scripts/import-fsq.ts` (DuckDB): lee FSQ OS Places de Hugging Face, filtra Australia + región piloto + categorías útiles + abiertos; upsert por `fsq_place_id`. `npm run import:fsq`.
+- `scripts/import-fsq.ts` (DuckDB): lee FSQ OS Places de Hugging Face, filtra toda Australia + categorías útiles + abiertos; imprime filas y MB al final; upsert por `fsq_place_id`. `npm run import:fsq`.
 - Búsqueda server-side (trigram) con autocomplete en home. Página `/b/[slug]` (ficha) según mockup.
-- **Listo cuando:** buscar "farm" en la región piloto devuelve resultados y abre la ficha.
+- **Listo cuando:** buscar "farm" devuelve resultados en distintos estados y la tabla queda < 250 MB y abre la ficha.
 
 ## Fase 4 — Mapa
 - `/map` con MapLibre GL + OpenFreeMap; pines por bbox (RPC PostGIS), clusters; seleccionado → bottom sheet.

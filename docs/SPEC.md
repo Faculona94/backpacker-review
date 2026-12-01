@@ -48,7 +48,8 @@ Al enviar, una función server-side decide el `status`:
 
 ## Datos de negocios (Foursquare OS Places, Apache 2.0)
 - Import a Supabase de POIs de Australia, filtrado por categorías útiles (hospitality, alojamiento,
-  agro, retail, turismo) y sin `date_closed`. Arranque: región piloto (límite 500 MB del plan free).
+  agro, retail, turismo) y sin `date_closed`. Cobertura: **toda Australia**. El script reporta el tamaño; si la tabla supera ~250 MB
+  (plan free = 500 MB), recortar categorías de menor valor antes que regiones.
 - Se guarda `fsq_place_id`, nombre, dirección, categoría, `location` (PostGIS). Re-import mensual.
 - Negocios creados por usuarios: `source='user'`, `status='pending'` hasta moderación.
 - Atribución visible: "Places data © Foursquare (Apache 2.0)" + "© OpenStreetMap contributors / OpenFreeMap".
@@ -59,7 +60,7 @@ Respuestas del empleador, job board, pagos, verificación por payslip, app nativ
 multi-país, i18n (MVP en inglés).
 
 ## Métrica de éxito MVP
-50 reseñas publicadas en una región piloto en el primer mes.
+50 reseñas publicadas en el primer mes, concentradas en la región de lanzamiento (se elige en la etapa de piloto; no afecta al código).
 
 ## Fases
 0. Scaffold + deploy vacío en Vercel + Supabase conectado.
