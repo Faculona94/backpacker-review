@@ -8,7 +8,7 @@ export async function createClient() {
   if (!env) throw new Error("Missing Supabase env vars (see .env.example)");
   const cookieStore = await cookies();
 
-  return createServerClient(env.url, env.anonKey, {
+  return createServerClient(env.url, env.publishableKey, {
     cookies: {
       getAll() {
         return cookieStore.getAll();

@@ -9,7 +9,7 @@ export async function updateSession(request: NextRequest) {
   const env = getSupabaseEnv();
   if (!env) return response;
 
-  const supabase = createServerClient(env.url, env.anonKey, {
+  const supabase = createServerClient(env.url, env.publishableKey, {
     cookies: {
       getAll() {
         return request.cookies.getAll();
