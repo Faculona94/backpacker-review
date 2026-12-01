@@ -230,7 +230,16 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      search_businesses: {
+        Args: { max_results?: number; q: string }
+        Returns: {
+          category: string
+          locality: string
+          name: string
+          region: string
+          slug: string
+        }[]
+      }
     }
     Enums: {
       [_ in never]: never
