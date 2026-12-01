@@ -38,6 +38,11 @@ Al enviar, una función server-side decide el `status`:
 - **Señales de abuso → `held`**: cuenta < 24 h, >3 reseñas del mismo negocio en 24 h, paga fuera de rango plausible.
 - **Reportes**: 2 reportes de usuarios distintos → `hidden` automático. Todo reporte sin resolver a los 5 días → `removed` automático
   (garantiza el plazo de 7 días sin depender del admin).
+- **Aviso antes de enviar**: las mismas reglas de texto corren en vivo en el form (server sigue siendo la autoridad) y marcan
+  el problema en línea con cómo arreglarlo (ej. "Remove the phone number", "Describe conditions, don't name people").
+  El usuario puede enviar igual: queda `held` con aviso "Your review will be checked before it's published".
+- **Después de enviar**: si quedó `held`, el usuario ve el motivo en "My reviews" y puede **editarla**; al guardar se re-evalúa.
+  Motivos por señales de abuso (cuenta nueva, volumen) se muestran genéricos ("Extra check for new accounts") para no enseñar a esquivarlos.
 - El admin solo ve la cola de `held` y reportes; puede publicar, remover o restaurar.
 - Cada decisión guarda `moderation_reason` para auditar y ajustar reglas.
 

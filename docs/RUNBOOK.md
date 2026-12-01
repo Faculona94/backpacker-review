@@ -43,8 +43,8 @@ Prompt de arranque: **"Fase N del RUNBOOK."** Todo lo demás está acá y en CLA
 - **Listo cuando:** mover el mapa carga pines; tocar uno abre la card.
 
 ## Fase 5 — Reseñas
-- Form `/b/[slug]/review` según mockup; validación Zod en Server Action; Turnstile verificado en server; status vía `moderation.ts` (reglas del SPEC, con tests unitarios de las reglas). Rate limit simple (1 reseña por negocio por usuario).
-- **Listo cuando:** una reseña limpia se publica sola; una con teléfono o insulto queda `held`.
+- Form `/b/[slug]/review` según mockup; validación Zod en Server Action; Turnstile verificado en server; status vía `moderation.ts` (reglas del SPEC, con tests unitarios de las reglas). Las reglas de texto son puras y se reusan en el cliente para avisar en vivo con sugerencia de corrección. Página "My reviews" con estado, motivo (genérico si es por abuso) y edición que re-evalúa. Rate limit simple (1 reseña por negocio por usuario).
+- **Listo cuando:** una reseña limpia se publica sola; una con teléfono o insulto muestra el aviso antes de enviar; si se envía igual queda `held` y se puede editar desde "My reviews" y se publica al corregir.
 
 ## Fase 6 — Reportes, admin y legal
 - `/report` (form público, también desde cada reseña). 2 reportes distintos → `hidden`. Cron diario (Vercel Cron) → reportes > 5 días sin resolver = `removed`.
