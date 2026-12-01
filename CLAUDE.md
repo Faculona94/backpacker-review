@@ -7,6 +7,7 @@ Reseñas de condiciones laborales para backpackers en Australia. Spec: @docs/SPE
 - Supabase: Postgres + PostGIS + Auth + RLS
 - Datos de negocios: Foursquare OS Places (import propio). Mapa: MapLibre GL + OpenFreeMap
 - Vercel (deploy), Cloudflare Turnstile (anti-spam)
+- UI: seguir `docs/design/README.md` y `docs/design/theme.css` (leer solo en tareas de UI)
 
 ## Comandos
 `npm run dev` · `npm run build` · `npm run lint` · `npm run typecheck` · `npx supabase db push`
