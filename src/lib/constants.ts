@@ -1,0 +1,106 @@
+// Enums y tags curados. En DB se guarda siempre el slug (`value`), nunca el label.
+
+type Option<T extends string> = { readonly value: T; readonly label: string };
+
+const values = <T extends string>(options: readonly Option<T>[]) =>
+  options.map((o) => o.value) as [T, ...T[]];
+
+// --- Reviews ---------------------------------------------------------------
+
+export const JOB_ROLES = [
+  { value: "fruit_picker", label: "Fruit / veg picker" },
+  { value: "packer", label: "Packer / packing shed" },
+  { value: "farmhand", label: "Farmhand" },
+  { value: "machine_operator", label: "Tractor / machine operator" },
+  { value: "pruner", label: "Pruner / vineyard hand" },
+  { value: "meat_processing", label: "Meat processing" },
+  { value: "barista", label: "Barista" },
+  { value: "waiter", label: "Waiter / floor staff" },
+  { value: "bartender", label: "Bartender" },
+  { value: "kitchen_hand", label: "Kitchen hand" },
+  { value: "chef", label: "Chef / cook" },
+  { value: "housekeeping", label: "Housekeeping" },
+  { value: "hostel_reception", label: "Hostel reception" },
+  { value: "work_for_accommodation", label: "Work for accommodation" },
+  { value: "retail", label: "Retail" },
+  { value: "construction", label: "Construction / labourer" },
+  { value: "other", label: "Other" },
+] as const satisfies readonly Option<string>[];
+export type JobRole = (typeof JOB_ROLES)[number]["value"];
+export const JOB_ROLE_VALUES = values(JOB_ROLES);
+
+export const EMPLOYMENT_TYPES = [
+  { value: "current", label: "Current employee" },
+  { value: "former", label: "Former employee" },
+] as const satisfies readonly Option<string>[];
+export type EmploymentType = (typeof EMPLOYMENT_TYPES)[number]["value"];
+export const EMPLOYMENT_TYPE_VALUES = values(EMPLOYMENT_TYPES);
+
+export const PAY_TYPES = [
+  { value: "hourly", label: "Hourly rate" },
+  { value: "piece", label: "Piece rate" },
+] as const satisfies readonly Option<string>[];
+export type PayType = (typeof PAY_TYPES)[number]["value"];
+export const PAY_TYPE_VALUES = values(PAY_TYPES);
+
+export const COUNTS_88_DAYS = [
+  { value: "yes", label: "Yes" },
+  { value: "no", label: "No" },
+  { value: "na", label: "Not applicable" },
+] as const satisfies readonly Option<string>[];
+export type Counts88Days = (typeof COUNTS_88_DAYS)[number]["value"];
+export const COUNTS_88_DAYS_VALUES = values(COUNTS_88_DAYS);
+
+/** Tags curados: lista cerrada, sin texto libre. Describen hechos, no personas. */
+export const REVIEW_TAGS = [
+  { value: "paid_on_time", label: "Paid on time" },
+  { value: "late_pay", label: "Late pay" },
+  { value: "overtime_paid", label: "Overtime paid" },
+  { value: "super_paid", label: "Super paid" },
+  { value: "regular_hours", label: "Regular hours" },
+  { value: "hours_cut_often", label: "Hours often cut" },
+  { value: "breaks_given", label: "Breaks given" },
+  { value: "training_provided", label: "Training provided" },
+  { value: "safety_gear_provided", label: "Safety gear provided" },
+  { value: "heat_exposure", label: "Heat exposure" },
+  { value: "transport_provided", label: "Transport provided" },
+  { value: "accommodation_provided", label: "Accommodation provided" },
+  { value: "rent_deducted_from_pay", label: "Rent deducted from pay" },
+  { value: "weather_dependent", label: "Work depends on weather" },
+  { value: "remote_location", label: "Remote location" },
+] as const satisfies readonly Option<string>[];
+export type ReviewTag = (typeof REVIEW_TAGS)[number]["value"];
+export const REVIEW_TAG_VALUES = values(REVIEW_TAGS);
+
+export const REVIEW_COMMENT_MAX = 1000;
+
+/** Decidido por la auto-moderación en el server, nunca por el cliente. */
+export const REVIEW_STATUSES = ["published", "held", "hidden", "removed"] as const;
+export type ReviewStatus = (typeof REVIEW_STATUSES)[number];
+
+// --- Businesses ------------------------------------------------------------
+
+export const BUSINESS_SOURCES = ["fsq", "user"] as const;
+export type BusinessSource = (typeof BUSINESS_SOURCES)[number];
+
+export const BUSINESS_STATUSES = ["published", "pending", "rejected"] as const;
+export type BusinessStatus = (typeof BUSINESS_STATUSES)[number];
+
+// --- Reports ---------------------------------------------------------------
+
+export const REPORT_REASONS = [
+  { value: "false_information", label: "Contains false information" },
+  { value: "personal_information", label: "Identifies or names a person" },
+  { value: "offensive", label: "Offensive or abusive language" },
+  { value: "not_an_employee", label: "Not written by a worker" },
+  { value: "spam", label: "Spam" },
+  { value: "other", label: "Other" },
+] as const satisfies readonly Option<string>[];
+export type ReportReason = (typeof REPORT_REASONS)[number]["value"];
+export const REPORT_REASON_VALUES = values(REPORT_REASONS);
+
+export const REPORT_STATUSES = ["open", "resolved", "dismissed"] as const;
+export type ReportStatus = (typeof REPORT_STATUSES)[number];
+
+export const PROFILE_ROLES = ["user", "admin"] as const;
+export type ProfileRole = (typeof PROFILE_ROLES)[number];
