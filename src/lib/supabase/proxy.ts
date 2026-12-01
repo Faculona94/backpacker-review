@@ -4,6 +4,8 @@ import { NextResponse, type NextRequest } from "next/server";
 import type { Database } from "./database.types";
 import { getSupabaseEnv } from "./env";
 
+const PROTECTED = [/^\/admin(\/|$)/, /^\/b\/[^/]+\/review(\/|$)/];
+
 /** Refreshes the Supabase auth session cookie on every request. */
 export async function updateSession(request: NextRequest) {
   let response = NextResponse.next({ request });
@@ -32,7 +34,18 @@ export async function updateSession(request: NextRequest) {
   });
 
   // Do not run code between createServerClient and getClaims().
-  await supabase.auth.getClaims();
+  const { data } = await supabase.auth.getClaims();
+
+  // Optimistic check; pages still enforce auth server-side (src/lib/auth.ts).
+  const { pathname, search } = request.nextUrl;
+  if (!data?.claims && PROTECTED.some((re) => re.test(pathname))) {
+    const url = request.nextUrl.clone();
+    url.pathname = "/login";
+    url.search = `?next=${encodeURIComponent(pathname + search)}`;
+    const redirect = NextResponse.redirect(url);
+    response.cookies.getAll().forEach((c) => redirect.cookies.set(c));
+    return redirect;
+  }
 
   return response;
 }
