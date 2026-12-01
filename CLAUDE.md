@@ -20,10 +20,10 @@ Reseñas de condiciones laborales para backpackers en Australia. Spec: @docs/SPE
 - Commits: `feat|fix|chore(scope): descripción`.
 
 ## Reglas críticas (no romper)
-- `reviews.status`: `pending | published | removed`; toda reseña nace `pending`.
+- `reviews.status`: `published | held | hidden | removed`, decidido por la auto-moderación (`src/lib/moderation.ts`), nunca por el cliente.
 - Agregados solo sobre `published`. RLS: el público solo lee `published`.
 - Nunca exponer autor. "Empleado actual" se muestra sin fecha.
-- `/reportar` y `/terminos` siempre en el footer.
+- `/report` y `/terms` siempre en el footer. Reportes sin resolver a los 5 días → `removed` automático.
 - Copy sobre hechos; nunca "escrachar/denunciar/vengarse". Sin tags de texto libre.
 - Atribución Foursquare + OpenStreetMap siempre visible en mapa y fichas. Nada de Google Maps.
 

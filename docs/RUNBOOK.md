@@ -21,14 +21,15 @@ Prompt de arranque: **"Fase N del RUNBOOK."** Todo lo demás está acá y en CLA
 
 ## Fase 1 — Base de datos
 - Migraciones en `supabase/migrations/` (aplicar vía conector/MCP de Supabase): extensiones `postgis`, `pg_trgm`.
-- Tablas: `profiles` (1:1 auth.users, `role` user|admin), `businesses` (fsq_place_id único nullable, name, address, locality, region, category, location geography(Point), source fsq|user, status, refreshed_at), `reviews` (campos del SPEC, status pending|published|removed, author_id), `reports` (review_id, reason, status).
-- RLS: público lee businesses `published`/fsq y reviews `published`; autor crea review `pending`; admin todo. Índices: GIST en location, trigram en name.
+- Tablas: `profiles` (1:1 auth.users, `role` user|admin), `businesses` (fsq_place_id único nullable, name, address, locality, region, category, location geography(Point), source fsq|user, status, refreshed_at), `reviews` (campos del SPEC, status published|held|hidden|removed, moderation_reason, author_id), `reports` (review_id, reason, status).
+- RLS: público lee businesses `published`/fsq y reviews `published`; autor crea review (status lo setea el server); admin todo. Índices: GIST en location, trigram en name.
 - `src/lib/constants.ts` con enums y tags curados. Tipos TS generados de Supabase. Seed de 5 negocios + 10 reseñas de ejemplo.
 - **Listo cuando:** `get_advisors` de Supabase sin errores de seguridad; RLS probada con queries anon.
 
 ## Fase 2 — Auth
 - Login con Google + magic link (Supabase Auth). Página `/login`, botón en header, logout, perfil creado por trigger.
 - Rutas protegidas: crear reseña, `/admin` (solo role admin).
+- SMTP propio con Resend (free) para los emails de Auth.
 - **Listo cuando:** login y logout funcionan en el preview.
 
 ## Fase 3 — Negocios + búsqueda
@@ -42,19 +43,23 @@ Prompt de arranque: **"Fase N del RUNBOOK."** Todo lo demás está acá y en CLA
 - **Listo cuando:** mover el mapa carga pines; tocar uno abre la card.
 
 ## Fase 5 — Reseñas
-- Form `/b/[slug]/review` según mockup; validación Zod en Server Action; Turnstile verificado en server; nace `pending`. Rate limit simple (1 reseña por negocio por usuario).
-- **Listo cuando:** enviar una reseña la deja `pending` y no aparece pública.
+- Form `/b/[slug]/review` según mockup; validación Zod en Server Action; Turnstile verificado en server; status vía `moderation.ts` (reglas del SPEC, con tests unitarios de las reglas). Rate limit simple (1 reseña por negocio por usuario).
+- **Listo cuando:** una reseña limpia se publica sola; una con teléfono o insulto queda `held`.
 
-## Fase 6 — Moderación y legal
-- `/admin`: colas de reseñas, negocios y reportes; publicar / rechazar / remover con 1 click.
-- `/report` (form público, también desde cada reseña), `/terms`, `/privacy` (texto provisto en `docs/legal/`).
-- **Listo cuando:** flujo reportar → remover funciona; footer en todas las páginas.
+## Fase 6 — Reportes, admin y legal
+- `/report` (form público, también desde cada reseña). 2 reportes distintos → `hidden`. Cron diario (Vercel Cron) → reportes > 5 días sin resolver = `removed`.
+- `/admin`: solo colas `held`, `hidden` y negocios nuevos; publicar / remover / restaurar con 1 click.
+- `/terms`, `/privacy` (texto en `docs/legal/`), `/resources` (Fair Work, guía 88 días, cómo reclamar paga).
+- **Listo cuando:** flujo reportar → ocultar → auto-remover funciona; footer en todas las páginas.
 
 ## Fase 7 — Agregados + SEO
 - Vista/RPC de agregados solo sobre `published` (promedios, % payslip, % 88 días, paga media). Ficha según mockup.
-- Metadata dinámica, `sitemap.xml`, `robots.txt`, OG image simple.
+- Chip "Below minimum wage reported" si la paga < mínimo Fair Work (valor y fecha en `constants.ts`).
+- Metadata dinámica, `sitemap.xml`, `robots.txt`, OG image por negocio (puntaje + hechos) para compartir; botón Share (WhatsApp/nativo).
+- PWA: manifest + íconos (instalable).
 - **Listo cuando:** ficha muestra agregados reales; Lighthouse mobile ≥ 90 en SEO/Accesibilidad.
 
 ## Fase 8 — Observabilidad
 - PostHog (eventos: search, view_business, start_review, submit_review) y Sentry, ambos plan free, solo en production.
-- **Listo cuando:** eventos visibles en PostHog y un error de prueba en Sentry.
+- Backup semanal: GitHub Action con `pg_dump` (artefacto privado).
+- **Listo cuando:** eventos visibles en PostHog, un error de prueba en Sentry y un backup generado.

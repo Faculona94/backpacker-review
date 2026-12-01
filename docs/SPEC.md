@@ -24,11 +24,22 @@ si hay trial no pago, cash sin recibo o si firman los 88 días. Esa info hoy viv
 - Comentario libre opcional (máx. 1000 chars) con microcopy que empuja a hechos.
 
 ## Reglas legales (no negociables)
-- Toda reseña nace `pending`; se publica solo tras moderación.
-- `/reportar` (canal de quejas) y bajar reseña a `removed` en < 7 días.
+- **Auto-moderación** (ver abajo): la reseña se publica sola si pasa los chequeos; si no, queda `held`.
+- `/report` (canal de quejas accesible) y bajar contenido reportado en < 7 días (defensa s.31A, digital intermediaries).
 - Footer con `/reportar` y `/terminos` en todas las páginas.
 - Anonimato: nunca se muestra nombre/email del autor; "empleado actual" sin fecha.
 - Copy: nunca "escrachar/denunciar/vengarse". Encuadre: condiciones laborales.
+
+## Auto-moderación (sin aprobación manual por defecto)
+Al enviar, una función server-side decide el `status`:
+- **Siempre se publican** los datos estructurados (rol, paga, sí/no, ratings, tags curados).
+- **Comentario libre → `held`** si detecta: teléfono, email, URL, insultos/acusaciones penales (lista en `constants.ts`),
+  nombres de personas (heurística), o texto en mayúsculas/spam. Si no, `published`.
+- **Señales de abuso → `held`**: cuenta < 24 h, >3 reseñas del mismo negocio en 24 h, paga fuera de rango plausible.
+- **Reportes**: 2 reportes de usuarios distintos → `hidden` automático. Todo reporte sin resolver a los 5 días → `removed` automático
+  (garantiza el plazo de 7 días sin depender del admin).
+- El admin solo ve la cola de `held` y reportes; puede publicar, remover o restaurar.
+- Cada decisión guarda `moderation_reason` para auditar y ajustar reglas.
 
 ## Datos de negocios (Foursquare OS Places, Apache 2.0)
 - Import a Supabase de POIs de Australia, filtrado por categorías útiles (hospitality, alojamiento,
@@ -52,6 +63,6 @@ multi-país, i18n (MVP en inglés).
 3. Import Foursquare (script `scripts/import-fsq`) + búsqueda + ficha de negocio.
 4. Mapa MapLibre (pines/clusters → ficha) + "Agregar negocio".
 5. Form de reseña → `pending` (+ Turnstile).
-6. Admin: cola de moderación + `/reportar` + `/terminos`.
+6. Auto-moderación + admin (solo held/reportes) + `/report` + `/terms` + recursos.
 7. Agregados en ficha + SEO básico (páginas de negocio indexables).
 8. Analytics (PostHog) + errores (Sentry) + lanzamiento piloto.
