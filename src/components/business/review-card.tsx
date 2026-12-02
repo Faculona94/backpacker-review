@@ -80,7 +80,13 @@ function FactChip({ fact }: { fact: Fact }) {
   );
 }
 
-export function ReviewCard({ review }: { review: PublicReview }) {
+export function ReviewCard({
+  review,
+  showReportLink = true,
+}: {
+  review: PublicReview;
+  showReportLink?: boolean;
+}) {
   const isCurrent = review.employment_type === "current";
   return (
     <article className="flex flex-col gap-2.5 rounded-2xl border border-border bg-card p-4">
@@ -111,12 +117,14 @@ export function ReviewCard({ review }: { review: PublicReview }) {
           {review.comment}
         </p>
       )}
-      <Link
-        href={`/report?review=${review.id}`}
-        className="flex min-h-8 items-center self-start text-xs font-semibold text-muted-foreground hover:text-foreground"
-      >
-        Report this review
-      </Link>
+      {showReportLink && (
+        <Link
+          href={`/report?review=${review.id}`}
+          className="flex min-h-8 items-center self-start text-xs font-semibold text-muted-foreground hover:text-foreground"
+        >
+          Report this review
+        </Link>
+      )}
     </article>
   );
 }

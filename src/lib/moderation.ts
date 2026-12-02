@@ -7,7 +7,9 @@ import {
   MODERATION_BLOCKED_TERMS,
   NEW_ACCOUNT_HOURS,
   PLAUSIBLE_HOURLY_RATE,
+  REPORTS_TO_HIDE,
   type PayType,
+  type ReviewStatus,
 } from "@/lib/constants";
 
 // --- Reglas de texto -------------------------------------------------------
@@ -258,4 +260,19 @@ export function reasonMessages(reason: string | null): string[] {
     }
   }
   return [...out];
+}
+
+// --- Reportes --------------------------------------------------------------
+
+/** 2 reportantes distintos con reporte abierto ocultan una reseña publicada. */
+export function shouldHideForReports(
+  distinctReporters: number,
+  status: ReviewStatus,
+): boolean {
+  return status === "published" && distinctReporters >= REPORTS_TO_HIDE;
+}
+
+/** Suma una decisión a `moderation_reason` sin perder las anteriores (auditoría). */
+export function appendReason(prev: string | null, code: string): string {
+  return prev ? `${prev},${code}` : code;
 }

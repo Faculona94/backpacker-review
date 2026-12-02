@@ -140,6 +140,15 @@ export const REPORT_REASON_VALUES = values(REPORT_REASONS);
 export const REPORT_STATUSES = ["open", "resolved", "dismissed"] as const;
 export type ReportStatus = (typeof REPORT_STATUSES)[number];
 
+export const REPORT_DETAILS_MAX = 1000;
+/** Reportantes distintos (con reporte abierto) que ocultan una reseña publicada. */
+export const REPORTS_TO_HIDE = 2;
+/**
+ * Reportes sin resolver a los N días → reseña `removed` (cron diario, ver
+ * supabase function `expire_reports`). Garantiza bajarla en < 7 días.
+ */
+export const REPORT_AUTO_REMOVE_DAYS = 5;
+
 export const PROFILE_ROLES = ["user", "admin"] as const;
 export type ProfileRole = (typeof PROFILE_ROLES)[number];
 

@@ -5,6 +5,7 @@ import {
   checkCommentText,
   decideStatus,
   reasonMessages,
+  shouldHideForReports,
   type ModerationInput,
 } from "./moderation";
 
@@ -160,5 +161,19 @@ describe("reasonMessages", () => {
         "Extra check for new accounts or unusual activity.",
       ],
     );
+  });
+});
+
+describe("shouldHideForReports", () => {
+  it("hides a published review once 2 different users report it", () => {
+    assert.equal(shouldHideForReports(1, "published"), false);
+    assert.equal(shouldHideForReports(2, "published"), true);
+    assert.equal(shouldHideForReports(3, "published"), true);
+  });
+
+  it("never changes reviews that aren't published", () => {
+    assert.equal(shouldHideForReports(2, "hidden"), false);
+    assert.equal(shouldHideForReports(5, "removed"), false);
+    assert.equal(shouldHideForReports(5, "held"), false);
   });
 });
