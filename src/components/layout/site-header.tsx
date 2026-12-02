@@ -1,3 +1,9 @@
+import {
+  LogOut,
+  MessageSquareText,
+  ShieldCheck,
+  type LucideIcon,
+} from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 
@@ -6,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { getUserId } from "@/lib/auth";
 import { getSupabaseEnv } from "@/lib/supabase/env";
 import { createClient } from "@/lib/supabase/server";
+import { cn } from "@/lib/utils";
 
 export function SiteHeader() {
   return (
@@ -27,28 +34,50 @@ export function SiteHeader() {
 
 async function AuthButton() {
   const userId = getSupabaseEnv() ? await getUserId() : null;
-  const isAdmin = userId ? await hasAdminRole(userId) : false;
-  return userId ? (
+  if (!userId) {
+    return (
+      <Button asChild variant="ghost" size="sm">
+        <Link href="/login">Log in</Link>
+      </Button>
+    );
+  }
+  return <SignedInActions isAdmin={await hasAdminRole(userId)} />;
+}
+
+export function SignedInActions({ isAdmin }: { isAdmin: boolean }) {
+  // Con 3 acciones (admin) el texto no entra a 390px: debajo de `sm` van solo íconos.
+  const compact = isAdmin;
+  const buttonClass = cn(compact && "max-sm:size-9 max-sm:px-0");
+  return (
     <div className="flex items-center gap-1">
-      {/* Sin lugar a 390px junto a los otros dos; en el teléfono, /admin directo. */}
       {isAdmin && (
-        <Button asChild variant="ghost" size="sm" className="hidden sm:inline-flex">
-          <Link href="/admin">Admin</Link>
+        <Button asChild variant="ghost" size="sm" className={buttonClass}>
+          <Link href="/admin" aria-label="Admin">
+            <HeaderLabel icon={ShieldCheck} label="Admin" compact />
+          </Link>
         </Button>
       )}
-      <Button asChild variant="ghost" size="sm">
-        <Link href="/my-reviews">My reviews</Link>
+      <Button asChild variant="ghost" size="sm" className={buttonClass}>
+        <Link href="/my-reviews" aria-label="My reviews">
+          <HeaderLabel
+            icon={MessageSquareText}
+            label="My reviews"
+            compact={compact}
+          />
+        </Link>
       </Button>
       <form action={signOut}>
-        <Button type="submit" variant="ghost" size="sm">
-          Log out
+        <Button
+          type="submit"
+          variant="ghost"
+          size="sm"
+          className={buttonClass}
+          aria-label="Log out"
+        >
+          <HeaderLabel icon={LogOut} label="Log out" compact={compact} />
         </Button>
       </form>
     </div>
-  ) : (
-    <Button asChild variant="ghost" size="sm">
-      <Link href="/login">Log in</Link>
-    </Button>
   );
 }
 
@@ -60,4 +89,23 @@ async function hasAdminRole(userId: string): Promise<boolean> {
     .eq("id", userId)
     .maybeSingle();
   return data?.role === "admin";
+}
+
+/** Texto; en modo compacto, ícono en mobile y texto desde `sm`. */
+function HeaderLabel({
+  icon: Icon,
+  label,
+  compact,
+}: {
+  icon: LucideIcon;
+  label: string;
+  compact: boolean;
+}) {
+  if (!compact) return label;
+  return (
+    <>
+      <Icon strokeWidth={1.75} className="size-5 sm:hidden" aria-hidden="true" />
+      <span className="sr-only sm:not-sr-only">{label}</span>
+    </>
+  );
 }
