@@ -1,0 +1,261 @@
+// Auto-moderación de reseñas (SPEC § Auto-moderación).
+// Funciones puras, sin imports de server: las reglas de texto corren también en
+// el form para avisar en vivo. La autoridad es el server (saveReview).
+
+import {
+  BUSINESS_REVIEWS_24H_MAX,
+  MODERATION_BLOCKED_TERMS,
+  NEW_ACCOUNT_HOURS,
+  PLAUSIBLE_HOURLY_RATE,
+  type PayType,
+} from "@/lib/constants";
+
+// --- Reglas de texto -------------------------------------------------------
+
+export const TEXT_ISSUE_CODES = [
+  "phone",
+  "email",
+  "url",
+  "abusive",
+  "person_name",
+  "shouting",
+  "spam",
+] as const;
+export type TextIssueCode = (typeof TEXT_ISSUE_CODES)[number];
+
+export type TextIssue = { code: TextIssueCode; fix: string };
+
+const TEXT_FIXES: Record<TextIssueCode, string> = {
+  phone: "Remove the phone number.",
+  email: "Remove the email address.",
+  url: "Remove the link.",
+  abusive:
+    "Remove insults or accusations of crimes. Describe what happened with pay and conditions.",
+  person_name: "Describe conditions, don't name people.",
+  shouting: "Write in normal case, not ALL CAPS.",
+  spam: "Remove repeated characters or words.",
+};
+
+const EMAIL_RE = /[^\s@]+@[^\s@]+\.[a-z]{2,}/gi;
+const URL_RES = [
+  /\bhttps?:\/\//i,
+  /\bwww\./i,
+  /\b[a-z0-9-]{2,}\.(?:com|net|org|io|co|me|info|biz|app|ly|link|au)\b/i,
+];
+
+/** Secuencias que parecen números de teléfono australianos. */
+const SEP = "[\\s.-]?";
+const PHONE_RES = [
+  // Móvil: 0412 345 678, 0412345678, +61 412 345 678
+  new RegExp(
+    `(?<!\\d)(?:\\+?61${SEP}|0)4\\d{2}${SEP}\\d{3}${SEP}\\d{3}(?!\\d)`,
+  ),
+  // Fijo con código de área: 02 9876 5432, (07) 4123 4567, +61 2 9876 5432
+  new RegExp(
+    `(?<!\\d)(?:\\+?61${SEP}|\\(?0)[2378]\\)?${SEP}\\d{4}${SEP}\\d{4}(?!\\d)`,
+  ),
+  // 1300 / 1800
+  new RegExp(`(?<!\\d)1[38]00${SEP}\\d{3}${SEP}\\d{3}(?!\\d)`),
+];
+const LOCAL_PHONE_RE = new RegExp(`(?<!\\d)(\\d{4})${SEP}(\\d{4})(?!\\d)`, "g");
+
+function hasPhone(text: string): boolean {
+  if (PHONE_RES.some((re) => re.test(text))) return true;
+  // Fijo local de 8 dígitos ("9876 5432"), salvo rangos de años ("2025-2026").
+  return [...text.matchAll(LOCAL_PHONE_RE)].some(
+    (m) => !(isYear(m[1]) && isYear(m[2])),
+  );
+}
+
+const isYear = (s: string | undefined) => !!s && /^(?:19|20)\d\d$/.test(s);
+
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+const BLOCKED_RE = new RegExp(
+  `\\b(?:${MODERATION_BLOCKED_TERMS.map((t) =>
+    t.endsWith("*")
+      ? `${escapeRe(t.slice(0, -1)).replace(/ /g, "\\s+")}\\w*`
+      : escapeRe(t).replace(/ /g, "\\s+"),
+  ).join("|")})\\b`,
+  "i",
+);
+
+/** Mayúscula inicial case-insensitive: "boss" → "[Bb]oss". */
+const ci = (word: string) =>
+  `[${word[0]!.toUpperCase()}${word[0]!.toLowerCase()}]${escapeRe(word.slice(1))}`;
+
+const PERSON_ROLES = [
+  "manager",
+  "boss",
+  "owner",
+  "supervisor",
+  "contractor",
+  "foreman",
+  "team leader",
+  "leader",
+  "farmer",
+  "landlord",
+  "chef",
+  "host",
+];
+
+/** Palabras con mayúscula que no son nombres de persona. */
+const NOT_NAMES = new Set(
+  [
+    "I",
+    "The",
+    "A",
+    "An",
+    "And",
+    "But",
+    "He",
+    "She",
+    "They",
+    "We",
+    "It",
+    "Was",
+    "Is",
+    "Fair",
+    "Work",
+    "Australia",
+    "Australian",
+    "Monday",
+    "Tuesday",
+    "Wednesday",
+    "Thursday",
+    "Friday",
+    "Saturday",
+    "Sunday",
+    "January",
+    "February",
+    "March",
+    "April",
+    "May",
+    "June",
+    "July",
+    "August",
+    "September",
+    "October",
+    "November",
+    "December",
+    "Christmas",
+    "Easter",
+  ].map((w) => w.toLowerCase()),
+);
+
+const NAME = "([A-Z][a-z]+)";
+const PERSON_RES = [
+  // "Mr Smith", "Mrs. Lee"
+  new RegExp(`\\b(?:Mr|Mrs|Ms|Miss)\\.?\\s+${NAME}`, "g"),
+  // "the manager John", "owner is Dave", "boss called Mark"
+  new RegExp(
+    `\\b(?:${PERSON_ROLES.map((r) => ci(r).replace(/ /g, "\\s+")).join("|")})\\s+(?:(?:is|was|called|named)\\s+)?${NAME}`,
+    "g",
+  ),
+  // "a guy named Steve", "called Tom"
+  new RegExp(`\\b(?:named|called)\\s+${NAME}`, "g"),
+];
+
+function hasPersonName(text: string): boolean {
+  return PERSON_RES.some((re) =>
+    [...text.matchAll(re)].some(
+      (m) => !!m[1] && !NOT_NAMES.has(m[1].toLowerCase()),
+    ),
+  );
+}
+
+function isShouting(text: string): boolean {
+  const letters = text.match(/[a-z]/gi) ?? [];
+  if (letters.length < 20) return false;
+  const upper = letters.filter((c) => c >= "A" && c <= "Z").length;
+  return upper / letters.length > 0.5;
+}
+
+function isSpam(text: string): boolean {
+  return /(\S)\1{5,}/.test(text) || /\b(\w+)(?:\s+\1\b){3,}/i.test(text);
+}
+
+/** Problemas del comentario libre, con la sugerencia para corregirlos. */
+export function checkCommentText(text: string | null | undefined): TextIssue[] {
+  const t = (text ?? "").trim();
+  if (!t) return [];
+  const withoutEmails = t.replace(EMAIL_RE, " ");
+  const found: Record<TextIssueCode, boolean> = {
+    phone: hasPhone(t),
+    email: withoutEmails !== t,
+    url: URL_RES.some((re) => re.test(withoutEmails)),
+    abusive: BLOCKED_RE.test(t),
+    person_name: hasPersonName(t),
+    shouting: isShouting(t),
+    spam: isSpam(t),
+  };
+  return TEXT_ISSUE_CODES.filter((c) => found[c]).map((code) => ({
+    code,
+    fix: TEXT_FIXES[code],
+  }));
+}
+
+// --- Decisión de status ----------------------------------------------------
+
+export const ABUSE_CODES = ["new_account", "volume", "pay_range"] as const;
+export type AbuseCode = (typeof ABUSE_CODES)[number];
+
+/** Motivos por abuso: genérico para no enseñar a esquivarlos. */
+const ABUSE_MESSAGE = "Extra check for new accounts or unusual activity.";
+
+export type ModerationInput = {
+  comment: string | null;
+  /** Horas desde que se creó la cuenta del autor. */
+  accountAgeHours: number;
+  /** Otras reseñas del mismo negocio (de cualquier autor) en las últimas 24 h. */
+  businessReviewsLast24h: number;
+  payType: PayType;
+  hourlyRate: number | null;
+};
+
+export type ModerationDecision = {
+  status: "published" | "held";
+  /** "clean" o códigos separados por coma: "text:phone,abuse:new_account". */
+  reason: string;
+};
+
+/**
+ * Los datos estructurados ya vienen validados por Zod (rol, sí/no, ratings,
+ * tags curados): siempre se publican. Lo que decide es el comentario y las
+ * señales de abuso.
+ */
+export function decideStatus(input: ModerationInput): ModerationDecision {
+  const codes = checkCommentText(input.comment).map((i) => `text:${i.code}`);
+
+  const abuse: AbuseCode[] = [];
+  if (input.accountAgeHours < NEW_ACCOUNT_HOURS) abuse.push("new_account");
+  if (input.businessReviewsLast24h >= BUSINESS_REVIEWS_24H_MAX)
+    abuse.push("volume");
+  if (
+    input.payType === "hourly" &&
+    input.hourlyRate !== null &&
+    (input.hourlyRate < PLAUSIBLE_HOURLY_RATE.min ||
+      input.hourlyRate > PLAUSIBLE_HOURLY_RATE.max)
+  )
+    abuse.push("pay_range");
+  codes.push(...abuse.map((c) => `abuse:${c}`));
+
+  return codes.length === 0
+    ? { status: "published", reason: "clean" }
+    : { status: "held", reason: codes.join(",") };
+}
+
+/** Mensajes para el autor ("My reviews"). Los de abuso salen genéricos. */
+export function reasonMessages(reason: string | null): string[] {
+  if (!reason || reason === "clean") return [];
+  const out = new Set<string>();
+  for (const code of reason.split(",")) {
+    const [kind, name] = code.split(":");
+    if (kind === "text" && name && name in TEXT_FIXES) {
+      out.add(TEXT_FIXES[name as TextIssueCode]);
+    } else if (kind === "abuse") {
+      out.add(ABUSE_MESSAGE);
+    }
+  }
+  return [...out];
+}
