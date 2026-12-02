@@ -230,6 +230,26 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      businesses_in_bbox: {
+        Args: {
+          max_lat: number
+          max_lng: number
+          max_results?: number
+          min_lat: number
+          min_lng: number
+          only_reviewed?: boolean
+        }
+        Returns: {
+          category: string
+          lat: number
+          lng: number
+          locality: string
+          name: string
+          region: string
+          review_count: number
+          slug: string
+        }[]
+      }
       search_businesses: {
         Args: { max_results?: number; q: string }
         Returns: {

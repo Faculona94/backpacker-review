@@ -86,6 +86,44 @@ export type BusinessSource = (typeof BUSINESS_SOURCES)[number];
 export const BUSINESS_STATUSES = ["published", "pending", "rejected"] as const;
 export type BusinessStatus = (typeof BUSINESS_STATUSES)[number];
 
+// Alta de negocios por usuarios (Fase 4). `category` guarda texto para mostrar,
+// igual que los labels que trae Foursquare; no es un enum nuestro.
+export const USER_BUSINESS_CATEGORIES = [
+  "Farm",
+  "Orchard",
+  "Vineyard",
+  "Packing Shed",
+  "Café",
+  "Restaurant",
+  "Bar",
+  "Hotel",
+  "Hostel",
+  "Caravan Park",
+  "Store",
+  "Construction",
+] as const;
+
+export const AU_STATES = [
+  { value: "NSW", label: "New South Wales" },
+  { value: "VIC", label: "Victoria" },
+  { value: "QLD", label: "Queensland" },
+  { value: "WA", label: "Western Australia" },
+  { value: "SA", label: "South Australia" },
+  { value: "TAS", label: "Tasmania" },
+  { value: "NT", label: "Northern Territory" },
+  { value: "ACT", label: "Australian Capital Territory" },
+] as const satisfies readonly Option<string>[];
+export type AuState = (typeof AU_STATES)[number]["value"];
+export const AU_STATE_VALUES = values(AU_STATES);
+
+/** Mismo recorte que el import de Foursquare (lng/lat). */
+export const AU_BOUNDS = {
+  minLng: 112.0,
+  minLat: -44.5,
+  maxLng: 154.5,
+  maxLat: -9.0,
+} as const;
+
 // --- Reports ---------------------------------------------------------------
 
 export const REPORT_REASONS = [

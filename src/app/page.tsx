@@ -1,4 +1,8 @@
+import { Map as MapIcon } from "lucide-react";
+import Link from "next/link";
+
 import { BusinessSearch } from "@/components/business/business-search";
+import { Button } from "@/components/ui/button";
 
 export default function HomePage() {
   return (
@@ -10,6 +14,12 @@ export default function HomePage() {
         Real pay, hours and conditions reported by backpackers across Australia.
       </p>
       <BusinessSearch />
+      <Button asChild variant="outline" className="self-start">
+        <Link href="/map">
+          <MapIcon strokeWidth={1.75} />
+          Explore the map
+        </Link>
+      </Button>
     </section>
   );
 }

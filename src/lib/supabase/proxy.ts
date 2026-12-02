@@ -4,7 +4,11 @@ import { NextResponse, type NextRequest } from "next/server";
 import type { Database } from "./database.types";
 import { getSupabaseEnv } from "./env";
 
-const PROTECTED = [/^\/admin(\/|$)/, /^\/b\/[^/]+\/review(\/|$)/];
+const PROTECTED = [
+  /^\/admin(\/|$)/,
+  /^\/b\/[^/]+\/review(\/|$)/,
+  /^\/business\/new(\/|$)/,
+];
 
 /** Refreshes the Supabase auth session cookie on every request. */
 export async function updateSession(request: NextRequest) {
