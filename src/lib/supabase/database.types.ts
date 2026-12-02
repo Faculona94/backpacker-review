@@ -137,6 +137,7 @@ export type Database = {
           comment: string | null
           counts_88_days: string
           created_at: string
+          employment_basis: string | null
           employment_type: string
           got_payslip: boolean
           hourly_rate: number | null
@@ -163,6 +164,7 @@ export type Database = {
           comment?: string | null
           counts_88_days: string
           created_at?: string
+          employment_basis?: string | null
           employment_type: string
           got_payslip: boolean
           hourly_rate?: number | null
@@ -189,6 +191,7 @@ export type Database = {
           comment?: string | null
           counts_88_days?: string
           created_at?: string
+          employment_basis?: string | null
           employment_type?: string
           got_payslip?: boolean
           hourly_rate?: number | null
@@ -227,7 +230,34 @@ export type Database = {
       }
     }
     Views: {
-      [_ in never]: never
+      business_review_stats: {
+        Row: {
+          avg_accommodation: number | null
+          avg_conditions: number | null
+          avg_hourly: number | null
+          avg_pay: number | null
+          avg_treatment: number | null
+          business_id: string | null
+          counts_88_applicable: number | null
+          counts_88_yes: number | null
+          hourly_count: number | null
+          last_review_at: string | null
+          min_hourly_casual: number | null
+          min_hourly_other: number | null
+          payslip_count: number | null
+          review_count: number | null
+          unpaid_trial_count: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "reviews_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Functions: {
       businesses_in_bbox: {

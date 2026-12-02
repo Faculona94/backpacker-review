@@ -1,7 +1,7 @@
 import { Check, X } from "lucide-react";
 import Link from "next/link";
 
-import { JOB_ROLES, REVIEW_TAGS } from "@/lib/constants";
+import { EMPLOYMENT_BASES, JOB_ROLES, REVIEW_TAGS } from "@/lib/constants";
 import { hourlyRate, monthYear } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -10,6 +10,7 @@ export type PublicReview = {
   id: string;
   role: string;
   employment_type: string;
+  employment_basis: string | null;
   period_month: number | null;
   period_year: number | null;
   pay_type: string;
@@ -28,6 +29,9 @@ type Fact = { label: string; tone: "good" | "bad" | "neutral" };
 const roleLabel = new Map<string, string>(
   JOB_ROLES.map((r) => [r.value, r.label]),
 );
+const basisLabel = new Map<string, string>(
+  EMPLOYMENT_BASES.map((b) => [b.value, b.label]),
+);
 const tagLabel = new Map<string, string>(
   REVIEW_TAGS.map((t) => [t.value, t.label]),
 );
@@ -39,6 +43,8 @@ function facts(r: PublicReview): Fact[] {
       ? { label: hourlyRate(r.hourly_rate), tone: "neutral" }
       : { label: "Piece rate", tone: "neutral" },
   );
+  const basis = r.employment_basis && basisLabel.get(r.employment_basis);
+  if (basis) out.push({ label: basis, tone: "neutral" });
   out.push(
     r.got_payslip
       ? { label: "Payslips", tone: "good" }

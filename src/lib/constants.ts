@@ -36,6 +36,27 @@ export const EMPLOYMENT_TYPES = [
 export type EmploymentType = (typeof EMPLOYMENT_TYPES)[number]["value"];
 export const EMPLOYMENT_TYPE_VALUES = values(EMPLOYMENT_TYPES);
 
+/** Tipo de contrato: define con qué mínimo de Fair Work se compara la paga. */
+export const EMPLOYMENT_BASES = [
+  { value: "full_time", label: "Full-time" },
+  { value: "part_time", label: "Part-time" },
+  { value: "casual", label: "Casual" },
+] as const satisfies readonly Option<string>[];
+export type EmploymentBasis = (typeof EMPLOYMENT_BASES)[number]["value"];
+export const EMPLOYMENT_BASIS_VALUES = values(EMPLOYMENT_BASES);
+
+/**
+ * National Minimum Wage de Fair Work (adultos), AUD por hora. Actualizar cada
+ * 1 de julio. `casual` = base + 25% de casual loading. Reseñas sin tipo de
+ * contrato (anteriores al campo) se comparan con `base`.
+ */
+export const MINIMUM_WAGE = {
+  base: 26.44,
+  casual: 33.05,
+  effectiveFrom: "2026-07-01",
+  source: "https://www.fairwork.gov.au/pay-and-wages/minimum-wages",
+} as const;
+
 export const PAY_TYPES = [
   { value: "hourly", label: "Hourly rate" },
   { value: "piece", label: "Piece rate" },

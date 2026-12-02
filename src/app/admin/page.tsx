@@ -6,7 +6,8 @@ import {
   ReviewCard,
   type PublicReview,
 } from "@/components/business/review-card";
-import { Button } from "@/components/ui/button";
+import { SubmitButton } from "@/components/ui/submit-button";
+import { PageSpinner } from "@/components/ui/spinner";
 import { requireAdmin } from "@/lib/auth";
 import { REPORT_AUTO_REMOVE_DAYS, REPORT_REASONS } from "@/lib/constants";
 import { placeMeta } from "@/lib/format";
@@ -21,7 +22,7 @@ export const metadata: Metadata = {
 };
 
 const REVIEW_FIELDS =
-  "id, role, employment_type, period_month, period_year, pay_type, hourly_rate, got_payslip, cash_no_receipt, unpaid_trial, counts_88_days, weekly_hours, tags, comment, status, moderation_reason, created_at, businesses (slug, name)";
+  "id, role, employment_type, employment_basis, period_month, period_year, pay_type, hourly_rate, got_payslip, cash_no_receipt, unpaid_trial, counts_88_days, weekly_hours, tags, comment, status, moderation_reason, created_at, businesses (slug, name)";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -47,7 +48,7 @@ export default function AdminPage() {
           nobody resolves them.
         </p>
       </div>
-      <Suspense fallback={<p className="text-muted-foreground">Loading…</p>}>
+      <Suspense fallback={<PageSpinner />}>
         <Queues />
       </Suspense>
     </section>
@@ -144,14 +145,14 @@ async function Queues() {
               </ul>
               <Actions>
                 <form action={moderateReview.bind(null, r.id, "publish")}>
-                  <Button type="submit" variant="outline" className="w-full">
+                  <SubmitButton variant="outline" className="w-full">
                     {r.status === "hidden" ? "Restore" : "Keep"}
-                  </Button>
+                  </SubmitButton>
                 </form>
                 <form action={moderateReview.bind(null, r.id, "remove")}>
-                  <Button type="submit" className="w-full">
+                  <SubmitButton className="w-full">
                     Remove
-                  </Button>
+                  </SubmitButton>
                 </form>
               </Actions>
             </ReviewItem>
@@ -171,14 +172,14 @@ async function Queues() {
             </p>
             <Actions>
               <form action={moderateReview.bind(null, r.id, "publish")}>
-                <Button type="submit" className="w-full">
+                <SubmitButton className="w-full">
                   Publish
-                </Button>
+                </SubmitButton>
               </form>
               <form action={moderateReview.bind(null, r.id, "remove")}>
-                <Button type="submit" variant="outline" className="w-full">
+                <SubmitButton variant="outline" className="w-full">
                   Remove
-                </Button>
+                </SubmitButton>
               </form>
             </Actions>
           </ReviewItem>
@@ -209,14 +210,14 @@ async function Queues() {
             </div>
             <Actions>
               <form action={moderateBusiness.bind(null, b.id, "publish")}>
-                <Button type="submit" className="w-full">
+                <SubmitButton className="w-full">
                   Publish
-                </Button>
+                </SubmitButton>
               </form>
               <form action={moderateBusiness.bind(null, b.id, "reject")}>
-                <Button type="submit" variant="outline" className="w-full">
+                <SubmitButton variant="outline" className="w-full">
                   Reject
-                </Button>
+                </SubmitButton>
               </form>
             </Actions>
           </li>

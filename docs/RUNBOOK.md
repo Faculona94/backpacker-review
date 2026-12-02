@@ -57,9 +57,17 @@ Prompt de arranque: **"Fase N del RUNBOOK."** Todo lo demás está acá y en CLA
 - Chip "Below minimum wage reported" si la paga < mínimo Fair Work (valor y fecha en `constants.ts`).
 - Metadata dinámica, `sitemap.xml`, `robots.txt`, OG image por negocio (puntaje + hechos) para compartir; botón Share (WhatsApp/nativo).
 - PWA: manifest + íconos (instalable).
+- **Loading global**: componente `Spinner` (lucide `LoaderCircle` + `animate-spin`, stroke 1.75, respeta `prefers-reduced-motion`, `role="status"`) en toda la app: botones de submit con `pending` (reseña, reporte, login, alta de negocio, acciones de admin vía `useFormStatus`), fallbacks de `<Suspense>` (hoy dicen "Loading…" en texto) y `loading.tsx` en rutas con datos.
+- **El autor borra su reseña cuando quiera**: botón "Delete" en "My reviews" con confirmación; Server Action que verifica ownership y revalida la ficha. Decidir en la fase: delete real o `removed` con `moderation_reason += author:deleted` (auditoría).
 - **Listo cuando:** ficha muestra agregados reales; Lighthouse mobile ≥ 90 en SEO/Accesibilidad.
 
 ## Fase 8 — Observabilidad
 - PostHog (eventos: search, view_business, start_review, submit_review) y Sentry, ambos plan free, solo en production.
 - Backup semanal: GitHub Action con `pg_dump` (artefacto privado).
 - **Listo cuando:** eventos visibles en PostHog, un error de prueba en Sentry y un backup generado.
+
+## Ideas / decisiones pendientes (sin fase asignada)
+- **Que solo el dueño del local pueda reportar una reseña** (pedido del 2026-12-02). Antes de implementarlo hay que decidir, porque choca con:
+  - SPEC: `/report` es el canal de quejas accesible y "2 reportes de usuarios distintos → `hidden`" (con un único dueño esa regla deja de funcionar).
+  - Legal: la defensa s.31A pide un mecanismo de quejas accesible para quien se queja, no solo para dueños verificados.
+  - Alcance: verificar quién es dueño de un local entra en "Fuera de alcance" (verificación / respuestas del empleador, v2).

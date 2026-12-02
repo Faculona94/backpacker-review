@@ -276,3 +276,12 @@ export function shouldHideForReports(
 export function appendReason(prev: string | null, code: string): string {
   return prev ? `${prev},${code}` : code;
 }
+
+// --- Borrado por el autor --------------------------------------------------
+
+/** Código que deja el autor al borrar su reseña (soft delete → `removed`). */
+export const AUTHOR_DELETED = "author:deleted";
+
+export function isAuthorDeleted(reason: string | null): boolean {
+  return (reason ?? "").split(",").includes(AUTHOR_DELETED);
+}
