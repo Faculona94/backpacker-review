@@ -4,6 +4,7 @@ const legalLinks = [
   { href: "/report", label: "Report a review" },
   { href: "/terms", label: "Terms" },
   { href: "/privacy", label: "Privacy" },
+  { href: "/resources", label: "Resources" },
 ] as const;
 
 export function SiteFooter() {

@@ -250,6 +250,7 @@ export type Database = {
           slug: string
         }[]
       }
+      expire_reports: { Args: { max_age?: string }; Returns: number }
       search_businesses: {
         Args: { max_results?: number; q: string }
         Returns: {
