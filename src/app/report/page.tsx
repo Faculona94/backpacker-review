@@ -6,6 +6,7 @@ import { z } from "zod";
 import { ReviewCard } from "@/components/business/review-card";
 import { ReportForm } from "@/components/report/report-form";
 import { Button } from "@/components/ui/button";
+import { PageSpinner } from "@/components/ui/spinner";
 import { getUserId } from "@/lib/auth";
 import { REPORT_AUTO_REMOVE_DAYS } from "@/lib/constants";
 import { createClient } from "@/lib/supabase/server";
@@ -36,7 +37,7 @@ export default function ReportPage({
           , let us know.
         </p>
       </div>
-      <Suspense fallback={<p className="text-muted-foreground">Loading…</p>}>
+      <Suspense fallback={<PageSpinner />}>
         <ReportContent searchParams={searchParams} />
       </Suspense>
       <HowItWorks />
@@ -58,7 +59,7 @@ async function ReportContent({
   const { data: review } = await supabase
     .from("reviews")
     .select(
-      "id, role, employment_type, period_month, period_year, pay_type, hourly_rate, got_payslip, cash_no_receipt, unpaid_trial, counts_88_days, weekly_hours, tags, comment, businesses (slug, name)",
+      "id, role, employment_type, employment_basis, period_month, period_year, pay_type, hourly_rate, got_payslip, cash_no_receipt, unpaid_trial, counts_88_days, weekly_hours, tags, comment, businesses (slug, name)",
     )
     .eq("id", reviewId.data)
     .eq("status", "published")

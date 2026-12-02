@@ -2,7 +2,10 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import {
+  appendReason,
+  AUTHOR_DELETED,
   checkCommentText,
+  isAuthorDeleted,
   decideStatus,
   reasonMessages,
   shouldHideForReports,
@@ -175,5 +178,13 @@ describe("shouldHideForReports", () => {
     assert.equal(shouldHideForReports(2, "hidden"), false);
     assert.equal(shouldHideForReports(5, "removed"), false);
     assert.equal(shouldHideForReports(5, "held"), false);
+  });
+});
+
+describe("isAuthorDeleted", () => {
+  it("detects the author's delete among other decisions", () => {
+    assert.equal(isAuthorDeleted(appendReason("clean", AUTHOR_DELETED)), true);
+    assert.equal(isAuthorDeleted("clean,reports:hidden"), false);
+    assert.equal(isAuthorDeleted(null), false);
   });
 });

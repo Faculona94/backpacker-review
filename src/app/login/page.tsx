@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
-import { Button } from "@/components/ui/button";
+import { SubmitButton } from "@/components/ui/submit-button";
 import { Input } from "@/components/ui/input";
 import { getUserId, safeNext } from "@/lib/auth";
 
@@ -70,9 +70,9 @@ async function LoginContent({ searchParams }: { searchParams: SearchParams }) {
         <>
           <form action={signInWithGoogle}>
             <input type="hidden" name="next" value={next} />
-            <Button type="submit" variant="outline" className="w-full">
+            <SubmitButton variant="outline" className="w-full">
               Continue with Google
-            </Button>
+            </SubmitButton>
           </form>
 
           <div className="flex items-center gap-3 text-xs font-medium text-muted-foreground">
@@ -94,9 +94,9 @@ async function LoginContent({ searchParams }: { searchParams: SearchParams }) {
               required
               placeholder="you@example.com"
             />
-            <Button type="submit" className="w-full">
+            <SubmitButton className="w-full">
               Email me a link
-            </Button>
+            </SubmitButton>
           </form>
         </>
       )}

@@ -6,6 +6,7 @@ import { useActionState, useState } from "react";
 import { submitReport } from "@/app/report/actions";
 import type { ReportFormState } from "@/app/report/schema";
 import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import {
   REPORT_AUTO_REMOVE_DAYS,
   REPORT_DETAILS_MAX,
@@ -116,6 +117,7 @@ export function ReportForm({
         disabled={pending || !reason}
         className="h-[52px] w-full"
       >
+        {pending && <Spinner decorative className="size-4" />}
         {pending ? "Sending…" : "Send report"}
       </Button>
       <p className="-mt-3 text-center text-xs text-muted-foreground">

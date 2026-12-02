@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import {
   COUNTS_88_DAYS_VALUES,
+  EMPLOYMENT_BASIS_VALUES,
   EMPLOYMENT_TYPE_VALUES,
   JOB_ROLE_VALUES,
   PAY_TYPE_VALUES,
@@ -38,6 +39,9 @@ export const reviewSchema = z
     role: z.enum(JOB_ROLE_VALUES, { error: "Choose your role." }),
     employment_type: z.enum(EMPLOYMENT_TYPE_VALUES, {
       error: "Say if you still work there.",
+    }),
+    employment_basis: z.enum(EMPLOYMENT_BASIS_VALUES, {
+      error: "Say if you were full-time, part-time or casual.",
     }),
     period_month: optionalInt(1, 12, "Choose the month you finished."),
     period_year: optionalInt(2000, 2100, "Choose the year you finished."),
@@ -135,6 +139,7 @@ export function reviewFormFields(formData: FormData) {
   return {
     role: field("role"),
     employment_type: field("employment_type"),
+    employment_basis: field("employment_basis"),
     period_month: field("period_month"),
     period_year: field("period_year"),
     pay_type: field("pay_type"),

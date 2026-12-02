@@ -1,4 +1,4 @@
-import { ChevronLeft, MapPin, Plus } from "lucide-react";
+import { Check, ChevronLeft, MapPin, Plus, X } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -8,9 +8,25 @@ import {
   ReviewCard,
   type PublicReview,
 } from "@/components/business/review-card";
+import { ShareButton } from "@/components/business/share-button";
 import { Button } from "@/components/ui/button";
-import { placeMeta } from "@/lib/format";
+import { PageSpinner } from "@/components/ui/spinner";
+import {
+  belowMinimumWage,
+  factTiles,
+  formatScore,
+  overallScore,
+  STATS_COLUMNS,
+  statsSummary,
+  toStats,
+  type FactTile,
+  type ReviewStats,
+} from "@/lib/aggregates";
+import { MINIMUM_WAGE } from "@/lib/constants";
+import { hourlyRate, placeMeta } from "@/lib/format";
+import { SITE_NAME } from "@/lib/site";
 import { createClient } from "@/lib/supabase/server";
+import { cn } from "@/lib/utils";
 
 type Params = Promise<{ slug: string }>;
 
@@ -24,23 +40,47 @@ const getBusiness = cache(async (slug: string) => {
   return data;
 });
 
+/** Agregados (solo `published`, ver vista `business_review_stats`). */
+const getStats = cache(async (businessId: string): Promise<ReviewStats> => {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("business_review_stats")
+    .select(STATS_COLUMNS)
+    .eq("business_id", businessId)
+    .maybeSingle();
+  return toStats(data);
+});
+
 export async function generateMetadata({
   params,
 }: {
   params: Params;
 }): Promise<Metadata> {
-  const business = await getBusiness((await params).slug);
-  if (!business) return { title: "Business not found · BackpackerReview" };
+  const { slug } = await params;
+  const business = await getBusiness(slug);
+  if (!business) return { title: `Business not found · ${SITE_NAME}` };
+  const stats = await getStats(business.id);
   const place = [business.locality, business.region].filter(Boolean).join(" ");
+  const title = `${business.name}${place ? ` (${place})` : ""} · ${SITE_NAME}`;
+  const summary = statsSummary(stats);
+  const description = summary
+    ? `Working conditions at ${business.name} reported by backpackers: ${summary}.`
+    : `Pay, payslips, unpaid trials and 88 days at ${business.name}, as reported by backpackers.`;
+  const url = `/b/${business.slug}`;
   return {
-    title: `${business.name}${place ? ` (${place})` : ""} · BackpackerReview`,
-    description: `Pay, payslips, unpaid trials and 88 days at ${business.name}, as reported by backpackers.`,
+    title,
+    description,
+    alternates: { canonical: url },
+    // Sin reseñas la ficha no aporta: no se indexa hasta la primera publicada.
+    robots: stats.reviewCount > 0 ? undefined : { index: false, follow: true },
+    openGraph: { type: "website", title, description, url, siteName: SITE_NAME },
+    twitter: { card: "summary_large_image", title, description },
   };
 }
 
 export default function BusinessPage({ params }: { params: Params }) {
   return (
-    <Suspense fallback={<p className="text-muted-foreground">Loading…</p>}>
+    <Suspense fallback={<PageSpinner />}>
       <BusinessContent params={params} />
     </Suspense>
   );
@@ -52,31 +92,40 @@ async function BusinessContent({ params }: { params: Params }) {
   if (!business) notFound();
 
   const supabase = await createClient();
-  const { data: reviews } = await supabase
-    .from("reviews")
-    .select(
-      "id, role, employment_type, period_month, period_year, pay_type, hourly_rate, got_payslip, cash_no_receipt, unpaid_trial, counts_88_days, weekly_hours, tags, comment, created_at",
-    )
-    .eq("business_id", business.id)
-    .eq("status", "published")
-    .order("created_at", { ascending: false })
-    .returns<PublicReview[]>();
+  const [stats, { data: reviews }] = await Promise.all([
+    getStats(business.id),
+    supabase
+      .from("reviews")
+      .select(
+        "id, role, employment_type, employment_basis, period_month, period_year, pay_type, hourly_rate, got_payslip, cash_no_receipt, unpaid_trial, counts_88_days, weekly_hours, tags, comment, created_at",
+      )
+      .eq("business_id", business.id)
+      .eq("status", "published")
+      .order("created_at", { ascending: false })
+      .returns<PublicReview[]>(),
+  ]);
 
   const list = reviews ?? [];
+  const score = overallScore(stats);
+  const summary = statsSummary(stats);
 
   return (
     <article className="flex flex-col gap-6">
-      <Button
-        asChild
-        variant="outline"
-        size="icon"
-        className="self-start"
-        aria-label="Back to search"
-      >
-        <Link href="/">
-          <ChevronLeft strokeWidth={1.75} className="size-5" />
-        </Link>
-      </Button>
+      <div className="flex items-center justify-between">
+        <Button asChild variant="outline" size="icon" aria-label="Back to search">
+          <Link href="/">
+            <ChevronLeft strokeWidth={1.75} className="size-5" />
+          </Link>
+        </Button>
+        <ShareButton
+          title={business.name}
+          text={
+            summary
+              ? `${business.name}: ${summary}`
+              : `Working conditions at ${business.name}`
+          }
+        />
+      </div>
 
       <header className="flex flex-col gap-1">
         <p className="text-xs font-semibold tracking-[0.06em] text-muted-foreground uppercase">
@@ -89,12 +138,24 @@ async function BusinessContent({ params }: { params: Params }) {
             {business.address}
           </p>
         )}
-        <p className="text-sm text-muted-foreground">
-          {list.length === 0
-            ? "No reviews yet"
-            : `${list.length} ${list.length === 1 ? "review" : "reviews"}`}
-        </p>
+        {score !== null ? (
+          <p className="mt-1 flex items-baseline gap-2">
+            <span className="text-[32px] leading-[38px] font-extrabold">
+              {formatScore(score)}
+              <span className="sr-only"> out of 5</span>
+            </span>
+            <span className="text-sm text-muted-foreground">
+              from {stats.reviewCount}{" "}
+              {stats.reviewCount === 1 ? "review" : "reviews"}
+            </span>
+          </p>
+        ) : (
+          <p className="text-sm text-muted-foreground">No reviews yet</p>
+        )}
       </header>
+
+      {stats.reviewCount > 0 && <Facts stats={stats} />}
+      {stats.reviewCount > 0 && <Ratings stats={stats} />}
 
       <section
         className="flex flex-col gap-3"
@@ -138,5 +199,113 @@ async function BusinessContent({ params }: { params: Params }) {
         </p>
       )}
     </article>
+  );
+}
+
+function Facts({ stats }: { stats: ReviewStats }) {
+  const below = belowMinimumWage(stats);
+  return (
+    <section aria-label="What people reported" className="flex flex-col gap-2">
+      {below && (
+        <div className="flex flex-col gap-1">
+          <p className="inline-flex items-center gap-1 self-start rounded-full bg-bad-soft px-2.5 py-1 text-xs font-semibold text-bad">
+            <X strokeWidth={2.5} className="size-3.5" aria-hidden="true" />
+            Below minimum wage reported
+          </p>
+          <p className="text-xs text-muted-foreground">
+            At least one review reports hourly pay under the Fair Work minimum (
+            {hourlyRate(MINIMUM_WAGE.base)}, casual{" "}
+            {hourlyRate(MINIMUM_WAGE.casual)}).{" "}
+            <Link
+              href="/resources"
+              className="font-semibold text-brand-strong underline-offset-4 hover:underline"
+            >
+              Check your pay
+            </Link>
+          </p>
+        </div>
+      )}
+      <ul className="grid grid-cols-2 gap-2">
+        {factTiles(stats).map((tile) => (
+          <FactTileCard key={tile.key} tile={tile} />
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function FactTileCard({ tile }: { tile: FactTile }) {
+  return (
+    <li
+      className={cn(
+        "flex flex-col gap-0.5 rounded-2xl p-3.5",
+        tile.tone === "good" && "bg-good-soft text-good",
+        tile.tone === "bad" && "bg-bad-soft text-bad",
+        tile.tone === "neutral" && "border border-border bg-card",
+      )}
+    >
+      <span
+        className={cn(
+          "inline-flex items-center gap-1 text-xs",
+          tile.tone === "neutral"
+            ? "font-medium text-muted-foreground"
+            : "font-semibold",
+        )}
+      >
+        {tile.tone === "good" && (
+          <Check strokeWidth={2.5} className="size-3.5" aria-hidden="true" />
+        )}
+        {tile.tone === "bad" && (
+          <X strokeWidth={2.5} className="size-3.5" aria-hidden="true" />
+        )}
+        {tile.label}
+      </span>
+      <span className="text-xl font-extrabold">{tile.value}</span>
+    </li>
+  );
+}
+
+function Ratings({ stats }: { stats: ReviewStats }) {
+  const rows = [
+    { label: "Pay", value: stats.avgPay },
+    { label: "Conditions", value: stats.avgConditions },
+    { label: "Treatment", value: stats.avgTreatment },
+    { label: "Accommodation", value: stats.avgAccommodation },
+  ].filter((r): r is { label: string; value: number } => r.value !== null);
+
+  return (
+    <section aria-labelledby="ratings-heading" className="flex flex-col gap-3">
+      <h2 id="ratings-heading" className="text-lg leading-6 font-bold">
+        Ratings
+      </h2>
+      <ul className="flex flex-col gap-3">
+        {rows.map((r) => (
+          <li key={r.label} className="flex items-center gap-3">
+            <span className="w-[120px] text-sm font-medium">{r.label}</span>
+            <span
+              role="img"
+              aria-label={`${formatScore(r.value)} out of 5`}
+              className="grid flex-1 grid-cols-5 gap-1"
+            >
+              {[1, 2, 3, 4, 5].map((i) => (
+                <span
+                  key={i}
+                  className={cn(
+                    "h-2 rounded-full",
+                    i <= Math.round(r.value) ? "bg-primary" : "bg-border",
+                  )}
+                />
+              ))}
+            </span>
+            <span
+              aria-hidden="true"
+              className="w-7 text-right text-sm font-bold"
+            >
+              {formatScore(r.value)}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

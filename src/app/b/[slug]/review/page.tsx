@@ -9,6 +9,7 @@ import {
   type ReviewFormValues,
 } from "@/components/review/review-form";
 import { Button } from "@/components/ui/button";
+import { PageSpinner } from "@/components/ui/spinner";
 import { requireUser } from "@/lib/auth";
 import { reasonMessages } from "@/lib/moderation";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -23,7 +24,7 @@ type Params = Promise<{ slug: string }>;
 
 export default function ReviewPage({ params }: { params: Params }) {
   return (
-    <Suspense fallback={<p className="text-muted-foreground">Loading…</p>}>
+    <Suspense fallback={<PageSpinner />}>
       <ReviewContent params={params} />
     </Suspense>
   );
@@ -46,7 +47,7 @@ async function ReviewContent({ params }: { params: Params }) {
   const { data: existing } = await createAdminClient()
     .from("reviews")
     .select(
-      "role, employment_type, period_month, period_year, pay_type, hourly_rate, weekly_hours, got_payslip, cash_no_receipt, unpaid_trial, counts_88_days, rating_pay, rating_conditions, rating_treatment, rating_accommodation, tags, comment, status, moderation_reason",
+      "role, employment_type, employment_basis, period_month, period_year, pay_type, hourly_rate, weekly_hours, got_payslip, cash_no_receipt, unpaid_trial, counts_88_days, rating_pay, rating_conditions, rating_treatment, rating_accommodation, tags, comment, status, moderation_reason",
     )
     .eq("author_id", userId)
     .eq("business_id", business.id)
@@ -112,6 +113,7 @@ const yesNo = (v: boolean) => (v ? "yes" : "no");
 function toFormValues(r: {
   role: string;
   employment_type: string;
+  employment_basis: string | null;
   period_month: number | null;
   period_year: number | null;
   pay_type: string;
@@ -131,6 +133,7 @@ function toFormValues(r: {
   return {
     role: r.role,
     employment_type: r.employment_type,
+    employment_basis: r.employment_basis ?? "",
     period_month: str(r.period_month),
     period_year: str(r.period_year),
     pay_type: r.pay_type,

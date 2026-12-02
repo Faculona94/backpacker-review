@@ -15,9 +15,11 @@ import {
 import { saveReview } from "@/app/b/[slug]/review/actions";
 import type { ReviewFormState } from "@/app/b/[slug]/review/schema";
 import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import { Input } from "@/components/ui/input";
 import {
   COUNTS_88_DAYS,
+  EMPLOYMENT_BASES,
   EMPLOYMENT_TYPES,
   JOB_ROLES,
   PAY_TYPES,
@@ -33,6 +35,7 @@ import { Turnstile } from "./turnstile";
 export type ReviewFormValues = {
   role: string;
   employment_type: string;
+  employment_basis: string;
   period_month: string;
   period_year: string;
   pay_type: string;
@@ -53,6 +56,7 @@ export type ReviewFormValues = {
 const EMPTY: ReviewFormValues = {
   role: "",
   employment_type: "",
+  employment_basis: "",
   period_month: "",
   period_year: "",
   pay_type: "hourly",
@@ -236,6 +240,13 @@ export function ReviewForm({
           options={EMPLOYMENT_TYPES}
           value={values.employment_type}
           onChange={(v) => set("employment_type", v)}
+        />
+        <Segmented
+          legend="What was your contract?"
+          name="employment_basis"
+          options={EMPLOYMENT_BASES}
+          value={values.employment_basis}
+          onChange={(v) => set("employment_basis", v)}
         />
         {values.employment_type === "former" && (
           <fieldset className="flex flex-col gap-1.5">
@@ -475,6 +486,7 @@ export function ReviewForm({
         className="h-[52px] w-full"
         disabled={pending || !verified}
       >
+        {pending && <Spinner decorative className="size-4" />}
         {pending ? "Submitting…" : "Submit review"}
       </Button>
       <p className="-mt-3 text-center text-xs text-muted-foreground">
@@ -545,7 +557,12 @@ function Segmented({
   return (
     <fieldset>
       <legend className="sr-only">{legend}</legend>
-      <div className="grid grid-cols-2 gap-1 rounded-full bg-secondary p-1">
+      <div
+        className={cn(
+          "grid gap-1 rounded-full bg-secondary p-1",
+          options.length === 3 ? "grid-cols-3" : "grid-cols-2",
+        )}
+      >
         {options.map((o) => (
           <label
             key={o.value}

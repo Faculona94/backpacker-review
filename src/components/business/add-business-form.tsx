@@ -7,6 +7,7 @@ import { useActionState } from "react";
 import { createBusiness } from "@/app/business/new/actions";
 import type { NewBusinessState } from "@/app/business/new/schema";
 import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import { Input } from "@/components/ui/input";
 import { AU_STATES, USER_BUSINESS_CATEGORIES } from "@/lib/constants";
 
@@ -116,6 +117,7 @@ export function AddBusinessForm({ lat, lng }: { lat: number; lng: number }) {
       </Field>
 
       <Button type="submit" size="lg" className="h-12 w-full" disabled={pending}>
+        {pending && <Spinner decorative className="size-4" />}
         {pending ? "Sending…" : "Add business"}
       </Button>
     </form>

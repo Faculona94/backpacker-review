@@ -2,10 +2,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { DeleteReviewButton } from "@/components/review/delete-review-button";
 import { Button } from "@/components/ui/button";
+import { PageSpinner } from "@/components/ui/spinner";
 import { requireUser } from "@/lib/auth";
 import { JOB_ROLES, type ReviewStatus } from "@/lib/constants";
-import { reasonMessages } from "@/lib/moderation";
+import { isAuthorDeleted, reasonMessages } from "@/lib/moderation";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { cn } from "@/lib/utils";
 
@@ -47,7 +49,7 @@ export default function MyReviewsPage() {
   return (
     <section className="mx-auto flex w-full max-w-sm flex-col gap-6">
       <h1 className="text-2xl leading-[30px] font-bold">My reviews</h1>
-      <Suspense fallback={<p className="text-muted-foreground">Loading…</p>}>
+      <Suspense fallback={<PageSpinner />}>
         <MyReviewsList />
       </Suspense>
     </section>
@@ -65,7 +67,10 @@ async function MyReviewsList() {
     )
     .eq("author_id", userId)
     .order("created_at", { ascending: false });
-  const reviews = data ?? [];
+  // Las que borró el autor ya no se listan.
+  const reviews = (data ?? []).filter(
+    (r) => !isAuthorDeleted(r.moderation_reason),
+  );
 
   if (reviews.length === 0) {
     return (
@@ -148,6 +153,7 @@ async function MyReviewsList() {
             {status.note && (
               <p className="text-sm text-muted-foreground">{status.note}</p>
             )}
+            {r.status !== "removed" && <DeleteReviewButton reviewId={r.id} />}
           </li>
         );
       })}
