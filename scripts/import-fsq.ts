@@ -23,6 +23,8 @@
 import { DuckDBInstance } from "@duckdb/node-api";
 import { Client } from "pg";
 
+import { makeSlug } from "../src/lib/slug";
+
 const HF_DATASET = "foursquare/fsq-os-places";
 const BATCH_SIZE = 2000;
 const SIZE_LIMIT_MB = 250;
@@ -73,29 +75,6 @@ function env(name: string): string | undefined {
 
 function sqlString(value: string): string {
   return `'${value.replaceAll("'", "''")}'`;
-}
-
-/** name-locality-<8 chars del id>: estable entre imports y sin choques. */
-export function makeSlug(
-  name: string,
-  locality: string | null,
-  fsqId: string,
-): string {
-  const base = `${name} ${locality ?? ""}`
-    .normalize("NFKD")
-    .replace(/[̀-ͯ]/g, "")
-    .toLowerCase()
-    .replace(/['’`]/g, "")
-    .replace(/&/g, " and ")
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 60)
-    .replace(/-+$/g, "");
-  const suffix = fsqId
-    .toLowerCase()
-    .replace(/[^a-z0-9]/g, "")
-    .slice(-8);
-  return base ? `${base}-${suffix}` : suffix;
 }
 
 const STATE_NAMES: Record<string, string> = {
