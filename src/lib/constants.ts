@@ -142,3 +142,60 @@ export type ReportStatus = (typeof REPORT_STATUSES)[number];
 
 export const PROFILE_ROLES = ["user", "admin"] as const;
 export type ProfileRole = (typeof PROFILE_ROLES)[number];
+
+// --- Auto-moderación (src/lib/moderation.ts) -------------------------------
+
+/**
+ * Insultos y acusaciones penales: un comentario que los contenga queda `held`.
+ * Se comparan como palabra entera (o prefijo cuando terminan en "*").
+ */
+export const MODERATION_BLOCKED_TERMS = [
+  // Insultos
+  "idiot*",
+  "moron*",
+  "stupid",
+  "dumb",
+  "retard*",
+  "asshole*",
+  "arsehole*",
+  "bastard*",
+  "bitch*",
+  "cunt*",
+  "dick",
+  "dickhead*",
+  "fuck*",
+  "shit*",
+  "wanker*",
+  "slut*",
+  "whore*",
+  "scum*",
+  "creep*",
+  "pervert*",
+  "psycho*",
+  "loser*",
+  // Acusaciones penales
+  "scam*",
+  "thief",
+  "thieves",
+  "steal*",
+  "stole",
+  "stolen",
+  "fraud*",
+  "criminal*",
+  "crook*",
+  "rapist*",
+  "rape",
+  "raped",
+  "molest*",
+  "assault*",
+  "drug dealer*",
+  "trafficking",
+  "slave driver*",
+] as const;
+
+/** Rango plausible de paga por hora (AUD). Permite reportar paga bajo el mínimo. */
+export const PLAUSIBLE_HOURLY_RATE = { min: 5, max: 80 } as const;
+/** Cuentas más nuevas que esto quedan `held`. */
+export const NEW_ACCOUNT_HOURS = 24;
+/** Más de esta cantidad de reseñas del mismo negocio en 24 h → `held`. */
+export const BUSINESS_REVIEWS_24H_MAX = 3;

@@ -27,11 +27,16 @@ export function SiteHeader() {
 async function AuthButton() {
   const userId = getSupabaseEnv() ? await getUserId() : null;
   return userId ? (
-    <form action={signOut}>
-      <Button type="submit" variant="ghost" size="sm">
-        Log out
+    <div className="flex items-center gap-1">
+      <Button asChild variant="ghost" size="sm">
+        <Link href="/my-reviews">My reviews</Link>
       </Button>
-    </form>
+      <form action={signOut}>
+        <Button type="submit" variant="ghost" size="sm">
+          Log out
+        </Button>
+      </form>
+    </div>
   ) : (
     <Button asChild variant="ghost" size="sm">
       <Link href="/login">Log in</Link>

@@ -8,6 +8,7 @@ const PROTECTED = [
   /^\/admin(\/|$)/,
   /^\/b\/[^/]+\/review(\/|$)/,
   /^\/business\/new(\/|$)/,
+  /^\/my-reviews(\/|$)/,
 ];
 
 /** Refreshes the Supabase auth session cookie on every request. */
