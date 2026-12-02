@@ -1,0 +1,36 @@
+name: Import Foursquare places
+
+on:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: "FSQ release (e.g. dt=2026-11-17). Empty = latest."
+        required: false
+        default: ""
+  schedule:
+    # Mensual: día 20 a las 16:17 UTC (las releases de FSQ salen a mediados de mes).
+    - cron: "17 16 20 * *"
+
+concurrency:
+  group: import-fsq
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run import:fsq
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          FSQ_RELEASE: ${{ inputs.release }}
