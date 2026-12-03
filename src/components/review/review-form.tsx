@@ -6,6 +6,7 @@ import {
   startTransition,
   useActionState,
   useCallback,
+  useEffect,
   useMemo,
   useState,
   type FormEvent,
@@ -17,6 +18,7 @@ import type { ReviewFormState } from "@/app/b/[slug]/review/schema";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { Input } from "@/components/ui/input";
+import { track } from "@/lib/analytics";
 import {
   COUNTS_88_DAYS,
   EMPLOYMENT_BASES,
@@ -142,6 +144,12 @@ export function ReviewForm({
       setValues((v) => ({ ...v, [key]: value })),
     [],
   );
+
+  useEffect(() => {
+    if (state.status === "published" || state.status === "held") {
+      track("submit_review", { slug: business.slug, status: state.status });
+    }
+  }, [state, business.slug]);
 
   const issues = useMemo(
     () => checkCommentText(values.comment),

@@ -1,0 +1,71 @@
+name: Backup database
+
+# Backup semanal de Supabase (schemas public + auth) como artefacto cifrado.
+# El repo es público: cualquiera con cuenta de GitHub puede bajar los artefactos,
+# así que el dump se cifra (AES256) antes de subirlo y nunca se imprime nada de
+# su contenido en los logs.
+#
+# Restaurar (Postgres 17):
+#   gpg --decrypt backup-YYYY-MM-DD.dump.gpg > backup.dump   # pide BACKUP_PASSPHRASE
+#   pg_restore --no-owner --no-privileges --dbname "$DATABASE_URL" backup.dump
+# Las tablas de sesiones/tokens de auth van sin datos (se regeneran al loguearse).
+
+on:
+  workflow_dispatch:
+  schedule:
+    # Domingos 14:23 UTC.
+    - cron: "23 14 * * 0"
+
+concurrency:
+  group: backup-db
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Install pg_dump 17
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y -qq postgresql-client-17
+
+      - name: Dump and encrypt
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          if [ -z "$DATABASE_URL" ] || [ -z "$BACKUP_PASSPHRASE" ]; then
+            echo "::error::Missing DATABASE_URL or BACKUP_PASSPHRASE secret"
+            exit 1
+          fi
+          umask 077
+          name="backup-$(date -u +%F).dump"
+          /usr/lib/postgresql/17/bin/pg_dump "$DATABASE_URL" \
+            --format=custom --no-owner --no-privileges \
+            --schema=public --schema=auth \
+            --exclude-table-data='auth.sessions' \
+            --exclude-table-data='auth.refresh_tokens' \
+            --exclude-table-data='auth.one_time_tokens' \
+            --exclude-table-data='auth.flow_state' \
+            --file="$name"
+          gpg --batch --yes --quiet --symmetric --cipher-algo AES256 \
+            --passphrase-fd 3 --output "$name.gpg" "$name" \
+            3<<<"$BACKUP_PASSPHRASE"
+          rm -f "$name"
+          echo "BACKUP_FILE=$name.gpg" >> "$GITHUB_ENV"
+          echo "Backup size: $(du -h "$name.gpg" | cut -f1)"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.BACKUP_FILE }}
+          path: ${{ env.BACKUP_FILE }}
+          retention-days: 35
+          if-no-files-found: error
+          compression-level: 0
