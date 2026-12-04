@@ -1,0 +1,113 @@
+-- Test rápido de RLS/grants para el rol anon (Fase 8.1).
+-- Correr como postgres (SQL editor o MCP execute_sql). Inserta un negocio
+-- `pending` de prueba y todo termina en rollback (no deja nada). Si algo falla,
+-- corta con "FAIL: ..."; si pasa, devuelve una fila con 'ok'.
+begin;
+
+do $$
+declare
+  hidden_businesses int;
+  hidden_reviews int;
+  n int;
+  slugs text[];
+begin
+  -- Negocio pending de prueba (en el medio del desierto, nombre único).
+  insert into public.businesses (slug, name, category, location, source, status)
+  values ('rls-test-pending-zqx', 'Zqxrls Pending Farm', 'farm',
+          extensions.st_setsrid(extensions.st_makepoint(133.0001, -25.0001), 4326)::extensions.geography,
+          'user', 'pending');
+
+  -- Filas no públicas que anon NO debe ver (como postgres, para saber que el test prueba algo).
+  select count(*) into hidden_businesses from public.businesses where status <> 'published';
+  select count(*) into hidden_reviews from public.reviews where status <> 'published';
+
+  set local role anon;
+
+  -- Autor y moderación: sin grant de columna.
+  begin
+    perform author_id from public.reviews limit 1;
+    raise exception 'FAIL: anon lee reviews.author_id';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform moderation_reason from public.reviews limit 1;
+    raise exception 'FAIL: anon lee reviews.moderation_reason';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform * from public.reviews limit 1;
+    raise exception 'FAIL: anon hace select * en reviews';
+  exception when insufficient_privilege then null;
+  end;
+
+  -- Tablas privadas.
+  begin
+    perform 1 from public.profiles limit 1;
+    raise exception 'FAIL: anon lee profiles';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform 1 from public.reports limit 1;
+    raise exception 'FAIL: anon lee reports';
+  exception when insufficient_privilege then null;
+  end;
+
+  -- Filas no publicadas.
+  select count(*) into n from public.businesses where status <> 'published';
+  if n > 0 then raise exception 'FAIL: anon ve % negocios no publicados', n; end if;
+  select count(*) into n from public.reviews where status <> 'published';
+  if n > 0 then raise exception 'FAIL: anon ve % reseñas no publicadas', n; end if;
+
+  -- Funciones que anon no debe ejecutar.
+  begin
+    perform public.expire_reports();
+    raise exception 'FAIL: anon ejecuta expire_reports';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform private.is_admin();
+    raise exception 'FAIL: anon ejecuta private.is_admin';
+  exception when insufficient_privilege then null;
+  end;
+
+  -- RPCs SECURITY DEFINER: se guardan los slugs y se cruzan como postgres.
+  select array_agg(s.slug) into slugs
+  from (
+    select slug from public.search_businesses('farm', 20)
+    union all
+    select slug from public.businesses_in_bbox(112, -44, 154, -10, false, 2000)
+    union all
+    select slug from public.businesses_in_bbox(112, -44, 154, -10, true, 2000)
+    union all
+    select slug from public.search_businesses('Zqxrls Pending Farm', 20)
+    union all
+    select slug from public.businesses_in_bbox(132.99, -25.01, 133.01, -24.99, false, 2000)
+  ) s;
+
+  reset role;
+
+  if coalesce(array_length(slugs, 1), 0) = 0 then
+    raise exception 'FAIL: las RPC no devolvieron resultados';
+  end if;
+  select count(*) into n
+  from unnest(slugs) u(slug)
+  left join public.businesses b on b.slug = u.slug
+  where b.status is distinct from 'published';
+  if n > 0 then raise exception 'FAIL: las RPC devuelven % negocios no publicados', n; end if;
+
+  -- La vista de agregados no expone columnas de autor ni de moderación.
+  select count(*) into n
+  from information_schema.columns
+  where table_schema = 'public' and table_name = 'business_review_stats'
+    and (column_name like '%author%' or column_name like '%moderation%' or column_name like '%reporter%');
+  if n > 0 then raise exception 'FAIL: business_review_stats expone % columnas sensibles', n; end if;
+
+  raise notice 'ok (no públicas: % negocios, % reseñas)', hidden_businesses, hidden_reviews;
+end
+$$;
+
+select 'ok' as rls_anon,
+  (select count(*) from public.businesses where status <> 'published') as hidden_businesses,
+  (select count(*) from public.reviews where status <> 'published') as hidden_reviews;
+
+rollback;
