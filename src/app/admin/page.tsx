@@ -14,7 +14,7 @@ import { placeMeta } from "@/lib/format";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { cn } from "@/lib/utils";
 
-import { moderateBusiness, moderateReview } from "./actions";
+import { curateBusiness, moderateBusiness, moderateReview } from "./actions";
 
 export const metadata: Metadata = {
   title: "Admin · BackpackerReview",
@@ -61,7 +61,7 @@ async function loadQueues() {
   // así nunca se prerenderiza con datos de moderación.
   await requireAdmin();
   const admin = createAdminClient();
-  const [held, reported, businesses] = await Promise.all([
+  const [held, reported, businesses, likelyClosed] = await Promise.all([
     admin
       .from("reviews")
       .select(REVIEW_FIELDS)
@@ -80,6 +80,13 @@ async function loadQueues() {
       .select("id, name, address, locality, region, category, created_at")
       .eq("status", "pending")
       .order("created_at", { ascending: true }),
+    admin
+      .from("businesses")
+      .select(
+        "id, slug, name, address, locality, region, category, website, fsq_date_refreshed, business_checks (source, result, checked_at)",
+      )
+      .eq("open_status", "likely_closed")
+      .order("name", { ascending: true }),
   ]);
 
   const now = Date.now();
@@ -101,11 +108,33 @@ async function loadQueues() {
     held: held.data ?? [],
     reported: reportedWithDeadline,
     businesses: businesses.data ?? [],
+    likelyClosed: (likelyClosed.data ?? []).map((b) => {
+      const checks = [...b.business_checks].sort(
+        (x, y) => Date.parse(y.checked_at) - Date.parse(x.checked_at),
+      );
+      return {
+        ...b,
+        noVotes: checks.filter(
+          (c) => c.source === "community" && c.result === "closed",
+        ).length,
+        yesVotes: checks.filter(
+          (c) => c.source === "community" && c.result === "open",
+        ).length,
+        website: b.website
+          ? { url: b.website, last: checks.find((c) => c.source === "website") }
+          : null,
+      };
+    }),
   };
 }
 
 async function Queues() {
-  const { held, reported: reportedList, businesses } = await loadQueues();
+  const {
+    held,
+    reported: reportedList,
+    businesses,
+    likelyClosed,
+  } = await loadQueues();
 
   return (
     <>
@@ -217,6 +246,51 @@ async function Queues() {
               <form action={moderateBusiness.bind(null, b.id, "reject")}>
                 <SubmitButton variant="outline" className="w-full">
                   Reject
+                </SubmitButton>
+              </form>
+            </Actions>
+          </li>
+        ))}
+      </Queue>
+
+      <Queue
+        title="Likely closed"
+        count={likelyClosed.length}
+        empty="No businesses reported closed."
+      >
+        {likelyClosed.map((b) => (
+          <li
+            key={b.id}
+            className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-4"
+          >
+            <div className="flex flex-col gap-0.5">
+              <p className="text-xs font-semibold tracking-[0.06em] text-muted-foreground uppercase">
+                {placeMeta(b)}
+              </p>
+              <Link
+                href={`/b/${b.slug}`}
+                className="text-base font-bold text-brand-strong hover:underline"
+              >
+                {b.name}
+              </Link>
+              {b.address && (
+                <p className="text-sm text-muted-foreground">{b.address}</p>
+              )}
+              <p className="text-xs font-medium text-muted-foreground">
+                {b.noVotes} said closed · {b.yesVotes} said open
+                {b.website &&
+                  ` · website ${b.website.last ? `${b.website.last.result === "down" ? "down" : "ok"} (${dateFormat.format(new Date(b.website.last.checked_at))})` : "not checked"}`}
+                {b.fsq_date_refreshed &&
+                  ` · Foursquare data from ${dateFormat.format(new Date(b.fsq_date_refreshed))}`}
+              </p>
+            </div>
+            <Actions>
+              <form action={curateBusiness.bind(null, b.id, "closed")}>
+                <SubmitButton className="w-full">Mark closed</SubmitButton>
+              </form>
+              <form action={curateBusiness.bind(null, b.id, "open")}>
+                <SubmitButton variant="outline" className="w-full">
+                  Still open
                 </SubmitButton>
               </form>
             </Actions>

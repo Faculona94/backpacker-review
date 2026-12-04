@@ -107,6 +107,31 @@ export type BusinessSource = (typeof BUSINESS_SOURCES)[number];
 export const BUSINESS_STATUSES = ["published", "pending", "rejected"] as const;
 export type BusinessStatus = (typeof BUSINESS_STATUSES)[number];
 
+/**
+ * Resumen de las señales de cierre (Fase 8.2), lo decide `src/lib/open-status.ts`.
+ * `likely_closed` y `closed` se ocultan de mapa y búsqueda; la ficha sigue
+ * accesible con banner. Nada se borra.
+ */
+export const OPEN_STATUSES = ["open", "unknown", "likely_closed", "closed"] as const;
+export type OpenStatus = (typeof OPEN_STATUSES)[number];
+
+/** Origen de cada fila de `business_checks`. */
+export const CHECK_SOURCES = ["community", "website", "fsq", "admin"] as const;
+export type CheckSource = (typeof CHECK_SOURCES)[number];
+/** community/admin/fsq: open|closed · website: ok|down. */
+export const CHECK_RESULTS = ["open", "closed", "ok", "down"] as const;
+export type CheckResult = (typeof CHECK_RESULTS)[number];
+
+/**
+ * Votos "No" de usuarios distintos (sin "Yes" posterior) que marcan un negocio
+ * `likely_closed`. Un website caído suma 1, pero nunca oculta solo.
+ */
+export const CLOSED_VOTES_TO_HIDE = 2;
+/** El cron vuelve a chequear el website de un negocio pasado este plazo. */
+export const RECHECK_AFTER_DAYS = 90;
+/** Negocios más vistos de la semana que verifica el cron en cada corrida. */
+export const VERIFY_BATCH = 30;
+
 // Alta de negocios por usuarios (Fase 4). `category` guarda texto para mostrar,
 // igual que los labels que trae Foursquare; no es un enum nuestro.
 export const USER_BUSINESS_CATEGORIES = [

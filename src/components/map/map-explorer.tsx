@@ -2,7 +2,7 @@
 
 import "maplibre-gl/dist/maplibre-gl.css";
 
-import { Crosshair, Plus } from "lucide-react";
+import { Check, Crosshair, Plus } from "lucide-react";
 import {
   type GeoJSONSource,
   GeolocateControl,
@@ -17,6 +17,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { AU_BOUNDS } from "@/lib/constants";
 import { createClient } from "@/lib/supabase/client";
+import { cn } from "@/lib/utils";
 
 import { PlaceSheet, type MapPlace } from "./place-sheet";
 
@@ -59,6 +60,10 @@ export default function MapExplorer() {
   const [notice, setNotice] = useState<Notice>(null);
   const [adding, setAdding] = useState(false);
   const [zoom, setZoom] = useState(0);
+  // Toggle "Only with reviews": refs para que el load del effect lea el valor actual.
+  const [onlyReviews, setOnlyReviews] = useState(false);
+  const onlyReviewsRef = useRef(false);
+  const loadRef = useRef<() => void>(() => {});
 
   useEffect(() => {
     if (!container.current) return;
@@ -98,7 +103,8 @@ export default function MapExplorer() {
         const current = new AbortController();
         controller = current;
         const b = map.getBounds();
-        const onlyReviewed = map.getZoom() < ALL_PLACES_ZOOM;
+        const lowZoom = map.getZoom() < ALL_PLACES_ZOOM;
+        const onlyReviewed = lowZoom || onlyReviewsRef.current;
         setLoadState("loading");
         const { data, error } = await supabase
           .rpc("businesses_in_bbox", {
@@ -124,15 +130,18 @@ export default function MapExplorer() {
           })),
         });
         setNotice(
-          onlyReviewed
-            ? "low-zoom"
-            : data.length >= MAX_RESULTS
-              ? "truncated"
-              : null,
+          onlyReviewsRef.current
+            ? null
+            : lowZoom
+              ? "low-zoom"
+              : data.length >= MAX_RESULTS
+                ? "truncated"
+                : null,
         );
         setLoadState("done");
       }, DEBOUNCE_MS);
     };
+    loadRef.current = load;
 
     map.on("load", () => {
       map.addSource(SOURCE, {
@@ -209,11 +218,15 @@ export default function MapExplorer() {
             COLOR.primary,
             COLOR.muted,
           ],
+          // Sin reseñas: puntos chicos que crecen al acercarse (menos ruido).
           "circle-radius": [
-            "case",
-            [">", ["get", "review_count"], 0],
-            8,
-            6,
+            "interpolate",
+            ["linear"],
+            ["zoom"],
+            ALL_PLACES_ZOOM,
+            ["case", [">", ["get", "review_count"], 0], 8, 3],
+            15,
+            ["case", [">", ["get", "review_count"], 0], 8, 5],
           ],
           "circle-stroke-color": COLOR.card,
           "circle-stroke-width": 2,
@@ -321,7 +334,30 @@ export default function MapExplorer() {
     <div className="relative h-full w-full">
       <div ref={container} className="h-full w-full" />
 
-      <div className="pointer-events-none absolute inset-x-0 top-0 flex p-4 pr-16">
+      <div className="pointer-events-none absolute inset-x-0 top-0 flex flex-wrap items-start gap-2 p-4 pr-16">
+        {!adding && (
+          <button
+            type="button"
+            aria-pressed={onlyReviews}
+            onClick={() => {
+              const next = !onlyReviews;
+              onlyReviewsRef.current = next;
+              setOnlyReviews(next);
+              loadRef.current();
+            }}
+            className={cn(
+              "pointer-events-auto inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-xs font-semibold shadow-[0_1px_2px_rgba(31,27,22,0.06),0_4px_16px_rgba(31,27,22,0.06)] transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
+              onlyReviews
+                ? "bg-foreground text-background"
+                : "bg-card text-foreground",
+            )}
+          >
+            {onlyReviews && (
+              <Check strokeWidth={2.5} className="size-3.5" aria-hidden="true" />
+            )}
+            Only with reviews
+          </button>
+        )}
         <StatusPill loadState={loadState} notice={notice} adding={adding} />
       </div>
 
