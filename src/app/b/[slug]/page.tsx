@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cache, Suspense } from "react";
 
+import { TrackEvent } from "@/components/analytics/track-event";
 import {
   ReviewCard,
   type PublicReview,
@@ -111,6 +112,15 @@ async function BusinessContent({ params }: { params: Params }) {
 
   return (
     <article className="flex flex-col gap-6">
+      <TrackEvent
+        event="view_business"
+        properties={{
+          slug: business.slug,
+          category: business.category,
+          region: business.region,
+          reviews: stats.reviewCount,
+        }}
+      />
       <div className="flex items-center justify-between">
         <Button asChild variant="outline" size="icon" aria-label="Back to search">
           <Link href="/">

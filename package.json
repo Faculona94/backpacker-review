@@ -12,6 +12,7 @@
     "import:fsq": "tsx scripts/import-fsq.ts"
   },
   "dependencies": {
+    "@sentry/nextjs": "^11.23.0",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.120.0",
     "class-variance-authority": "^0.7.1",
@@ -19,6 +20,7 @@
     "lucide-react": "^1.84.0",
     "maplibre-gl": "^6.20.0",
     "next": "16.4.6",
+    "posthog-js": "^1.456.7",
     "radix-ui": "^1.8.1",
     "react": "19.3.0",
     "react-dom": "19.3.0",

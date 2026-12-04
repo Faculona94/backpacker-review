@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 
+import { trackSearch } from "@/lib/analytics";
 import { placeMeta } from "@/lib/format";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
@@ -49,6 +50,7 @@ export function BusinessSearch() {
         return;
       }
       setResults(data);
+      trackSearch(term, data.length);
       setActive(-1);
       setStatus("done");
     }, DEBOUNCE_MS);

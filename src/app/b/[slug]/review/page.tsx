@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
+import { TrackEvent } from "@/components/analytics/track-event";
 import {
   ReviewForm,
   type ReviewFormValues,
@@ -89,16 +90,22 @@ async function ReviewContent({ params }: { params: Params }) {
           </Button>
         </div>
       ) : (
-        <ReviewForm
-          business={{ slug: business.slug, name: business.name }}
-          initial={existing ? toFormValues(existing) : null}
-          heldMessages={
-            existing
-              ? withFallback(reasonMessages(existing.moderation_reason))
-              : null
-          }
-          currentYear={new Date().getFullYear()}
-        />
+        <>
+          <TrackEvent
+            event="start_review"
+            properties={{ slug: business.slug, editing: existing !== null }}
+          />
+          <ReviewForm
+            business={{ slug: business.slug, name: business.name }}
+            initial={existing ? toFormValues(existing) : null}
+            heldMessages={
+              existing
+                ? withFallback(reasonMessages(existing.moderation_reason))
+                : null
+            }
+            currentYear={new Date().getFullYear()}
+          />
+        </>
       )}
     </section>
   );
