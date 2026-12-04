@@ -71,3 +71,46 @@ Prompt de arranque: **"Fase N del RUNBOOK."** Todo lo demás está acá y en CLA
   - SPEC: `/report` es el canal de quejas accesible y "2 reportes de usuarios distintos → `hidden`" (con un único dueño esa regla deja de funcionar).
   - Legal: la defensa s.31A pide un mecanismo de quejas accesible para quien se queja, no solo para dueños verificados.
   - Alcance: verificar quién es dueño de un local entra en "Fuera de alcance" (verificación / respuestas del empleador, v2).
+
+---
+
+# Etapa 2 — Post-MVP
+
+## Fase 8.1 — Hardening
+- Pasar `search_businesses` y `businesses_in_bbox` a `SECURITY INVOKER` (que respeten RLS); revocar EXECUTE donde no haga falta.
+- Correr `get_advisors` (security + performance) y resolver lo que aplique. Ignorar "leaked password protection" (no hay passwords).
+- Revisar que ninguna página exponga datos de autor; test rápido de RLS con anon.
+- **Listo cuando:** advisors de seguridad sin WARN relevantes; búsqueda y mapa siguen funcionando en preview.
+
+## Fase 9 — Afiliados en /resources
+- `src/lib/partners.ts`: lista tipada de partners `{id, section, title, description, url, affiliate: boolean}`. URLs reales las completa el dueño; placeholder → la card no se muestra.
+- `/resources` por momentos: Just arrived (banco, SIM, seguro) · Working (RSA/White Card/First Aid, Fair Work) · Money (Wise, tax return) · Leaving Australia (super). Badge "Affiliate" visible.
+- Links contextuales en la ficha según categoría/tags (bar → RSA, construcción → White Card, 88 días → guía/visa). Máx. 1 bloque, debajo de las reseñas.
+- Página `/how-we-make-money`: pagar nunca cambia, oculta ni ordena reseñas; afiliados marcados. Link en footer.
+- Evento PostHog `affiliate_click {partner, placement}`.
+- **Listo cuando:** cards visibles con URLs de prueba, clicks registrados en PostHog, footer con link nuevo.
+
+## Fase 10 — Backpacker services (gratis)
+- Categoría `backpacker_service` en `businesses` (o tabla `listings` si queda más limpio): título, descripción, rubro (lista cerrada en `constants.ts`), contacto, ubicación, `expires_at` (30 días), `owner_id`.
+- Rubros prohibidos (alcohol, transporte de pasajeros, salud, armas, etc.). Misma auto-moderación de texto + reportes.
+- Capa propia en el mapa (toggle "Services") + listado `/services`. Panel "My listings" para crear/editar/renovar.
+- Términos: no verificamos ni garantizamos servicios.
+- **Listo cuando:** crear un aviso lo muestra en mapa y listado; vence solo a los 30 días; reportar lo oculta.
+
+## Fase 11 — Cobro de avisos (Stripe)
+- Requiere cuenta Stripe del dueño (manual) + `STRIPE_SECRET_KEY` y `STRIPE_WEBHOOK_SECRET` en Vercel (Sensitive).
+- Stripe Checkout (pago único AUD 5 → 30 días). Webhook `/api/stripe/webhook` activa/extiende `expires_at`. Sin guardar tarjetas.
+- Flag `LISTINGS_FREE_UNTIL` (fecha) para mantener gratis el arranque.
+- **Listo cuando:** pago en modo test extiende el aviso 30 días; webhook idempotente.
+
+## Fase 12 — Reclamar ficha (empleador, gratis)
+- Botón "Own this business? Claim it" en la ficha → form (nombre, rol, email del dominio o teléfono del negocio, ABN).
+- Verificación manual simple en `/admin` (cola "claims"). Al aprobar: `businesses.owner_id`, badge "Verified".
+- El dueño puede editar solo info oficial (descripción, alojamiento, transporte, temporadas). **Nunca reseñas.**
+- **Listo cuando:** claim aprobado muestra badge y sección "From the employer"; el dueño no puede tocar reseñas (test RLS).
+
+## Fase 13 — Perfil verificado pago + derecho a respuesta
+- Respuesta pública a reseñas ("Response from the employer"), 1 por reseña, pasa por la misma auto-moderación.
+- Alertas por email de reseñas nuevas (Resend).
+- Cobro por temporada o anual con Stripe (precio en `constants.ts`). Sin pago: claim gratis sigue, sin respuestas ni alertas.
+- **Listo cuando:** suscripción test habilita respuestas y alertas; al vencer se desactivan sin borrar lo publicado.
