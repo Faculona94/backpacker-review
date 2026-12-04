@@ -93,9 +93,9 @@ Prompt de arranque: **"Fase N del RUNBOOK."** Todo lo demás está acá y en CLA
 ## Fase 10 — Backpacker services (gratis)
 - Categoría `backpacker_service` en `businesses` (o tabla `listings` si queda más limpio): título, descripción, rubro (lista cerrada en `constants.ts`), contacto, ubicación, `expires_at` (30 días), `owner_id`.
 - Rubros prohibidos (alcohol, transporte de pasajeros, salud, armas, etc.). Misma auto-moderación de texto + reportes.
-- Capa propia en el mapa (toggle "Services") + listado `/services`. Panel "My listings" para crear/editar/renovar.
+- **Mapa separado** en su propia pestaña/ruta `/services` (nunca mezclado con el mapa de empleadores `/map`): mismo componente MapLibre reutilizado, solo pines de servicios, con listado debajo. Tab nueva en la navegación inferior ("Services"). Panel "My listings" para crear/editar/renovar.
 - Términos: no verificamos ni garantizamos servicios.
-- **Listo cuando:** crear un aviso lo muestra en mapa y listado; vence solo a los 30 días; reportar lo oculta.
+- **Listo cuando:** crear un aviso lo muestra en el mapa de `/services` (y NO en `/map`); vence solo a los 30 días; reportar lo oculta.
 
 ## Fase 11 — Cobro de avisos (Stripe)
 - Requiere cuenta Stripe del dueño (manual) + `STRIPE_SECRET_KEY` y `STRIPE_WEBHOOK_SECRET` en Vercel (Sensitive).
