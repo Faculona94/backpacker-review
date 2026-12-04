@@ -102,6 +102,12 @@ Principio: **no verificar los 242k; verificar solo lo que la gente ve** (fichas 
 - Tests de la función de parseo (con lugar, con coma, sin lugar, localidad homónima en dos estados).
 - **Listo cuando:** "morries margaret river" devuelve primero el de Margaret River; en el mapa, escribir un nombre resalta y lista solo esos pines del área visible.
 
+## Fase 8.4 — Preview del pin + "Environment"
+- **Renombrar "Treatment" → "Environment" solo en la UI.** La columna `rating_treatment` y `avg_treatment` NO cambian (slug estable, sin migración). Mover los labels de ratings a `src/lib/constants.ts` (`RATING_LABELS`) y usarlos en form, ficha y preview (hoy están hardcodeados en `review-form.tsx` y `b/[slug]/page.tsx`). Microcopy del form: "Environment — team, management, how you were treated".
+- **Card del pin en `/map` (bottom sheet), solo lo esencial:** nombre · categoría · localidad, **puntaje general grande** (mismo cálculo de `aggregates.ts`: promedio de Pay, Conditions, Environment) + cantidad de reseñas, y **las 3 barras de 5 segmentos** (Pay, Conditions, Environment) con su valor. CTA "See reviews". Nada más (sin chips, sin comentarios).
+- Sin reseñas: "No reviews yet" + CTA "Be the first to review". Datos vía la RPC del mapa o un endpoint liviano por id (sin traer reseñas).
+- **Listo cuando:** tocar un pin muestra puntaje + 3 barras en < 300 ms en preview; ningún texto "Treatment" queda en la UI (`grep -ri treatment src/app src/components` solo encuentra nombres de columna).
+
 ## Fase 9 — Afiliados en /resources
 - `src/lib/partners.ts`: lista tipada de partners `{id, section, title, description, url, affiliate: boolean}`. URLs reales las completa el dueño; placeholder → la card no se muestra.
 - `/resources` por momentos: Just arrived (banco, SIM, seguro) · Working (RSA/White Card/First Aid, Fair Work) · Money (Wise, tax return) · Leaving Australia (super). Badge "Affiliate" visible.
