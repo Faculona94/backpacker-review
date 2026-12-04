@@ -1,6 +1,6 @@
 # Plan de lanzamiento (tareas manuales, sin código)
 
-## L0 — Pre-lanzamiento (después de las Fases 8.1–8.4)
+## L0 — Pre-lanzamiento (después de las Fases 8.1–8.5)
 - [ ] Supabase → Auth → URL Configuration: Site URL = URL de producción; Redirect URLs = `https://*.vercel.app/**`.
 - [ ] Turnstile: agregar el hostname de producción de Vercel.
 - [ ] Borrar datos de prueba (reseñas/usuarios de test).

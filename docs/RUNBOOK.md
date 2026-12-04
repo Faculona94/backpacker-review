@@ -108,6 +108,16 @@ Principio: **no verificar los 242k; verificar solo lo que la gente ve** (fichas 
 - Sin reseñas: "No reviews yet" + CTA "Be the first to review". Datos vía la RPC del mapa o un endpoint liviano por id (sin traer reseñas).
 - **Listo cuando:** tocar un pin muestra puntaje + 3 barras en < 300 ms en preview; ningún texto "Treatment" queda en la UI (`grep -ri treatment src/app src/components` solo encuentra nombres de columna).
 
+## Fase 8.5 — Tags en PROS y CONS
+- En `REVIEW_TAGS` agregar `kind: "pro" | "con"` a cada tag. **Slugs sin cambios → sin migración.** Clasificación:
+  - **Pros:** paid_on_time, overtime_paid, super_paid, regular_hours, breaks_given, training_provided, safety_gear_provided, transport_provided, accommodation_provided.
+  - **Cons:** late_pay, hours_cut_often, heat_exposure, rent_deducted_from_pay, weather_dependent, remote_location.
+  - Sumar para balancear (labels factuales, nada sobre personas): pro `flexible_roster` "Flexible roster", pro `supportive_team` "Supportive team"; con `unpaid_overtime` "Unpaid overtime", con `no_breaks` "No breaks given", con `short_notice_shifts` "Shifts changed at short notice".
+- **Form:** dos bloques, "Pros" y "Cons", cada uno como **lista vertical de checkboxes** (multi-select; fila completa clickeable ≥ 44px; ícono ✓ verde en pros, ✕ rojo en cons). Sin límite de selección; ambos opcionales.
+- **Ficha y card de reseña:** chips agrupados en Pros / Cons. En la ficha, top 3 pros y top 3 cons más mencionados con conteo ("Paid on time · 12").
+- Validación Zod con los valores de `REVIEW_TAG_VALUES` (incluye nuevos). Tests: clasificación completa (todo tag tiene kind) y agregados por kind.
+- **Listo cuando:** el form muestra las dos listas; la ficha muestra top pros/cons; reseñas viejas siguen mostrando sus tags agrupados.
+
 ## Fase 9 — Afiliados en /resources
 - `src/lib/partners.ts`: lista tipada de partners `{id, section, title, description, url, affiliate: boolean}`. URLs reales las completa el dueño; placeholder → la card no se muestra.
 - `/resources` por momentos: Just arrived (banco, SIM, seguro) · Working (RSA/White Card/First Aid, Fair Work) · Money (Wise, tax return) · Leaving Australia (super). Badge "Affiliate" visible.
