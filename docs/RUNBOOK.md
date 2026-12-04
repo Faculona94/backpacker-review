@@ -77,10 +77,25 @@ Prompt de arranque: **"Fase N del RUNBOOK."** Todo lo demás está acá y en CLA
 # Etapa 2 — Post-MVP
 
 ## Fase 8.1 — Hardening
-- Pasar `search_businesses` y `businesses_in_bbox` a `SECURITY INVOKER` (que respeten RLS); revocar EXECUTE donde no haga falta.
+- `search_businesses` y `businesses_in_bbox` son `SECURITY DEFINER` **a propósito** (bajo RLS los índices trigram no se usan → seq scan). No cambiarlas a INVOKER sin medir: verificar que filtran `status='published'`, devuelven solo columnas públicas y tienen `search_path=''`; documentar la excepción en la migración. Si hay alternativa sin perder el índice (ej. función INVOKER + policy leakproof), usarla.
 - Correr `get_advisors` (security + performance) y resolver lo que aplique. Ignorar "leaked password protection" (no hay passwords).
 - Revisar que ninguna página exponga datos de autor; test rápido de RLS con anon.
-- **Listo cuando:** advisors de seguridad sin WARN relevantes; búsqueda y mapa siguen funcionando en preview.
+- **Listo cuando:** advisors revisados (los 2 WARN de definer documentados como aceptados o resueltos sin perder performance); búsqueda y mapa siguen funcionando en preview.
+
+## Fase 8.2 — Curaduría de negocios (cerrados / irrelevantes)
+Hoy el import ya excluye `date_closed` y flags `closed/delete/doesnt_exist/duplicate`. Sumar:
+- **Antigüedad del dato:** importar `date_refreshed` de FSQ a `businesses.source_refreshed_at`. El script imprime un histograma por año antes de filtrar. Ocultar (`status='stale'`, no borrar) los que no se refrescan hace > 3 años (umbral en `constants.ts`), **salvo** que tengan reseñas.
+- **Señal de la comunidad:** en la ficha, botón "Closed or doesn't exist?" (tipo de reporte `closed`). 2 reportes de usuarios distintos → `status='hidden_closed'` automático + cola en `/admin` para confirmar o restaurar. Un negocio con reseña reciente (< 90 días) no se oculta solo; va a la cola.
+- **Re-import mensual:** si FSQ lo marca cerrado, pasa a `hidden_closed`; si tiene reseñas se conserva la ficha con banner "Reported closed" (las reseñas siguen visibles).
+- **Menos ruido en el mapa:** con zoom bajo mostrar solo negocios con reseñas (+ clusters); los sin reseñas aparecen como puntos chicos recién con zoom alto. Toggle "Only with reviews".
+- **Listo cuando:** el histograma se ve en el log del Action; reportar 2 veces "closed" oculta el negocio; el mapa con zoom bajo no muestra puntos sin reseñas.
+
+## Fase 8.3 — Búsqueda por nombre + lugar y dentro del mapa
+- **"Nombre + lugar" en un solo campo** ("morries margaret river", "morries, margaret river"): tabla/vista `localities` (locality, region, centroide, nombre normalizado) con índice trigram. La RPC detecta si el final (o lo que va después de la coma) coincide con una localidad conocida; separa nombre/lugar y rankea: similitud de nombre + bonus fuerte si coincide localidad/región + cercanía al centroide. Sin lugar detectado → igual que hoy, desempatando por cercanía al usuario o al viewport si se conoce.
+- **Sugerencias siempre con contexto:** "Morries · Margaret River WA · Restaurant", para distinguir homónimos.
+- **Buscar dentro del mapa:** campo "Find in this area" sobre `/map` que filtra por nombre los negocios del bbox visible (param `q` en `businesses_in_bbox`), lista los resultados en el bottom sheet y al tocar uno hace `flyTo` + abre la card. Los pines que no coinciden se atenúan.
+- Tests de la función de parseo (con lugar, con coma, sin lugar, localidad homónima en dos estados).
+- **Listo cuando:** "morries margaret river" devuelve primero el de Margaret River; en el mapa, escribir un nombre resalta y lista solo esos pines del área visible.
 
 ## Fase 9 — Afiliados en /resources
 - `src/lib/partners.ts`: lista tipada de partners `{id, section, title, description, url, affiliate: boolean}`. URLs reales las completa el dueño; placeholder → la card no se muestra.
