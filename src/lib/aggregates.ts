@@ -1,7 +1,7 @@
 // Agregados de la ficha. Lógica pura sobre una fila de la vista
 // `business_review_stats` (que ya cuenta solo reseñas `published`).
 
-import { MINIMUM_WAGE } from "./constants";
+import { MINIMUM_WAGE, REVIEW_TAGS, type ReviewTagKind } from "./constants";
 import { hourlyRate } from "./format";
 
 export type ReviewStats = {
@@ -183,4 +183,27 @@ export function statsSummary(s: ReviewStats): string {
   if (s.counts88Applicable > 0)
     parts.push(`${s.counts88Yes} of ${s.counts88Applicable} counted for 88 days`);
   return parts.join(" · ");
+}
+
+export type TagCount = { value: string; label: string; count: number };
+
+/**
+ * Tags más mencionados de un kind (pro/con) sobre reseñas ya filtradas a
+ * `published`. Cada reseña cuenta una vez por tag; slugs desconocidos se
+ * ignoran. Empates: orden de `REVIEW_TAGS`.
+ */
+export function topTags(
+  tagLists: readonly (readonly string[])[],
+  kind: ReviewTagKind,
+  limit = 3,
+): TagCount[] {
+  const counts = new Map<string, number>();
+  for (const tags of tagLists) {
+    for (const tag of new Set(tags)) counts.set(tag, (counts.get(tag) ?? 0) + 1);
+  }
+  return REVIEW_TAGS.filter((t) => t.kind === kind)
+    .map((t) => ({ value: t.value, label: t.label, count: counts.get(t.value) ?? 0 }))
+    .filter((t) => t.count > 0)
+    .sort((a, b) => b.count - a.count) // estable: conserva el orden de REVIEW_TAGS
+    .slice(0, limit);
 }
