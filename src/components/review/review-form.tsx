@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, Check, X } from "lucide-react";
+import { AlertTriangle, Check, ChevronDown, X } from "lucide-react";
 import Link from "next/link";
 import {
   startTransition,
@@ -30,6 +30,7 @@ import {
   REVIEW_COMMENT_MAX,
   REVIEW_TAG_KINDS,
   REVIEW_TAGS,
+  type ReviewTagKind,
 } from "@/lib/constants";
 import { checkCommentText } from "@/lib/moderation";
 import { cn } from "@/lib/utils";
@@ -396,61 +397,23 @@ export function ReviewForm({
         />
       </Section>
 
-      {REVIEW_TAG_KINDS.map((kind) => (
-        <Section
-          key={kind}
-          title={kind === "pro" ? "Pros" : "Cons"}
-          hint="optional, pick any"
-        >
-          <ul className="flex flex-col gap-2">
-            {REVIEW_TAGS.filter((t) => t.kind === kind).map((t) => {
-              const on = values.tags.includes(t.value);
-              const Icon = kind === "pro" ? Check : X;
-              return (
-                <li key={t.value}>
-                  <label
-                    className={cn(
-                      "flex min-h-11 cursor-pointer items-center gap-3 rounded-2xl border px-3.5 py-2 text-sm font-semibold",
-                      focusRing,
-                      on && kind === "pro" && "border-good bg-good-soft",
-                      on && kind === "con" && "border-bad bg-bad-soft",
-                      !on && "border-border bg-card",
-                    )}
-                  >
-                    <input
-                      type="checkbox"
-                      name="tags"
-                      value={t.value}
-                      checked={on}
-                      onChange={() =>
-                        set(
-                          "tags",
-                          on
-                            ? values.tags.filter((x) => x !== t.value)
-                            : [...values.tags, t.value],
-                        )
-                      }
-                      className={cn(
-                        "size-[18px] shrink-0 outline-none",
-                        kind === "pro" ? "accent-good" : "accent-bad",
-                      )}
-                    />
-                    <Icon
-                      strokeWidth={2.5}
-                      className={cn(
-                        "size-4 shrink-0",
-                        kind === "pro" ? "text-good" : "text-bad",
-                      )}
-                      aria-hidden="true"
-                    />
-                    {t.label}
-                  </label>
-                </li>
-              );
-            })}
-          </ul>
-        </Section>
-      ))}
+      <Section title="Pros & cons" hint="optional, pick any">
+        {REVIEW_TAG_KINDS.map((kind) => (
+          <TagPicker
+            key={kind}
+            kind={kind}
+            selected={values.tags}
+            onToggle={(tag) =>
+              set(
+                "tags",
+                values.tags.includes(tag)
+                  ? values.tags.filter((x) => x !== tag)
+                  : [...values.tags, tag],
+              )
+            }
+          />
+        ))}
+      </Section>
 
       <label className="flex flex-col gap-1.5 text-sm font-semibold">
         <span>
@@ -544,6 +507,90 @@ function Messages({ messages }: { messages: string[] }) {
         <li key={m}>{m}</li>
       ))}
     </ul>
+  );
+}
+
+/**
+ * Lista desplegable de opción múltiple (pros o cons). `<details>` nativo: los
+ * checkboxes siguen en el form aunque esté cerrada, así que se envían igual.
+ */
+function TagPicker({
+  kind,
+  selected,
+  onToggle,
+}: {
+  kind: ReviewTagKind;
+  selected: string[];
+  onToggle: (tag: string) => void;
+}) {
+  const tags = REVIEW_TAGS.filter((t) => t.kind === kind);
+  const picked = tags.filter((t) => selected.includes(t.value));
+  const Icon = kind === "pro" ? Check : X;
+  const title = kind === "pro" ? "Pros" : "Cons";
+
+  return (
+    <details className="group rounded-2xl border border-border bg-card">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3 rounded-2xl px-3.5 py-2 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
+        <Icon
+          strokeWidth={2.5}
+          className={cn(
+            "size-4 shrink-0",
+            kind === "pro" ? "text-good" : "text-bad",
+          )}
+          aria-hidden="true"
+        />
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="text-sm font-semibold">
+            {title}
+            {picked.length > 0 && (
+              <span className="font-medium text-muted-foreground">
+                {" "}
+                · {picked.length} selected
+              </span>
+            )}
+          </span>
+          <span className="truncate text-xs text-muted-foreground">
+            {picked.length > 0
+              ? picked.map((t) => t.label).join(", ")
+              : "None selected"}
+          </span>
+        </span>
+        <ChevronDown
+          strokeWidth={1.75}
+          className="size-5 shrink-0 text-muted-foreground transition-transform group-open:rotate-180 motion-reduce:transition-none"
+          aria-hidden="true"
+        />
+      </summary>
+      <ul className="flex flex-col gap-1 border-t border-border p-2">
+        {tags.map((t) => {
+          const on = selected.includes(t.value);
+          return (
+            <li key={t.value}>
+              <label
+                className={cn(
+                  "flex min-h-11 cursor-pointer items-center gap-3 rounded-xl px-2.5 py-2 text-sm font-semibold",
+                  focusRing,
+                  on && (kind === "pro" ? "bg-good-soft" : "bg-bad-soft"),
+                )}
+              >
+                <input
+                  type="checkbox"
+                  name="tags"
+                  value={t.value}
+                  checked={on}
+                  onChange={() => onToggle(t.value)}
+                  className={cn(
+                    "size-[18px] shrink-0 outline-none",
+                    kind === "pro" ? "accent-good" : "accent-bad",
+                  )}
+                />
+                {t.label}
+              </label>
+            </li>
+          );
+        })}
+      </ul>
+    </details>
   );
 }
 
