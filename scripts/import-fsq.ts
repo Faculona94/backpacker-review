@@ -352,6 +352,13 @@ async function main() {
       console.log(`Pruned ${await prune(pg)} closed/removed places`);
     }
 
+    // Localidades conocidas para "nombre + lugar" en la búsqueda (Fase 8.3).
+    await pg.query("refresh materialized view private.localities");
+    const { rows: locs } = await pg.query<{ n: string }>(
+      "select count(*)::text as n from private.localities",
+    );
+    console.log(`Refreshed ${locs[0].n} localities`);
+
     // Recupera las versiones viejas de las filas actualizadas antes de medir.
     await pg.query("vacuum (analyze) public.businesses");
 

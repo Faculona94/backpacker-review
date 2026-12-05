@@ -319,6 +319,7 @@ export type Database = {
           min_lat: number
           min_lng: number
           only_reviewed?: boolean
+          q?: string
         }
         Returns: {
           category: string

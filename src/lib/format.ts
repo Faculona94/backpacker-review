@@ -8,6 +8,19 @@ export function placeMeta(b: {
   return [b.category, place].filter(Boolean).join(" · ");
 }
 
+/**
+ * Contexto de una sugerencia de búsqueda, lugar primero para distinguir
+ * homónimos: "Margaret River WA · Restaurant".
+ */
+export function searchMeta(b: {
+  category: string | null;
+  locality: string | null;
+  region: string | null;
+}): string {
+  const place = [b.locality, b.region].filter(Boolean).join(" ");
+  return [place, b.category].filter(Boolean).join(" · ");
+}
+
 const MONTHS = [
   "Jan",
   "Feb",

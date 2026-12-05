@@ -2,7 +2,7 @@
 
 import "maplibre-gl/dist/maplibre-gl.css";
 
-import { Check, Crosshair, Plus } from "lucide-react";
+import { Check, Crosshair, Plus, Search, X } from "lucide-react";
 import {
   type GeoJSONSource,
   GeolocateControl,
@@ -20,6 +20,7 @@ import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 
 import { PlaceSheet, type MapPlace } from "./place-sheet";
+import { SearchResultsSheet, type SearchState } from "./search-results-sheet";
 
 // MapLibre resolves its worker at runtime, which the bundler can't see:
 // point it at the worker emitted as a static asset.
@@ -29,6 +30,12 @@ setWorkerUrl(
 
 const STYLE_URL = "https://tiles.openfreemap.org/styles/liberty";
 const SOURCE = "places";
+/** "Find in this area": coincidencias por nombre, destacadas sobre el resto. */
+const HITS_SOURCE = "search-hits";
+const MIN_QUERY_CHARS = 2;
+const SEARCH_LIMIT = 50;
+/** Opacidad de los pines que no coinciden mientras hay búsqueda. */
+const DIM_OPACITY = 0.35;
 /** Below this zoom only reviewed places load (all of Australia fits). */
 const ALL_PLACES_ZOOM = 9;
 /** Minimum zoom to drop the pin for a new business. */
@@ -50,6 +57,18 @@ type LoadState = "idle" | "loading" | "done" | "error";
 type Notice = "low-zoom" | "truncated" | null;
 
 type PlaceProps = Omit<MapPlace, "lng" | "lat">;
+type BboxRow = PlaceProps & { lng: number; lat: number };
+
+function toFeatures(rows: BboxRow[]): GeoJSON.FeatureCollection {
+  return {
+    type: "FeatureCollection",
+    features: rows.map(({ lng, lat, ...props }) => ({
+      type: "Feature",
+      geometry: { type: "Point", coordinates: [lng, lat] },
+      properties: props,
+    })),
+  };
+}
 
 export default function MapExplorer() {
   const router = useRouter();
@@ -64,6 +83,14 @@ export default function MapExplorer() {
   const [onlyReviews, setOnlyReviews] = useState(false);
   const onlyReviewsRef = useRef(false);
   const loadRef = useRef<() => void>(() => {});
+  // "Find in this area": resultados del área visible (null = sin búsqueda).
+  const [query, setQuery] = useState("");
+  const queryRef = useRef("");
+  const [results, setResults] = useState<MapPlace[] | null>(null);
+  const [searchState, setSearchState] = useState<SearchState>("done");
+  const searchRef = useRef<() => void>(() => {});
+  const searching = query.trim().length >= MIN_QUERY_CHARS;
+  const [ready, setReady] = useState(false);
 
   useEffect(() => {
     if (!container.current) return;
@@ -95,6 +122,54 @@ export default function MapExplorer() {
 
     let controller: AbortController | null = null;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let searchController: AbortController | null = null;
+    let searchTimer: ReturnType<typeof setTimeout> | undefined;
+
+    const visibleBbox = () => {
+      const b = map.getBounds();
+      return {
+        min_lng: Math.max(b.getWest(), AU_BOUNDS.minLng),
+        min_lat: Math.max(b.getSouth(), AU_BOUNDS.minLat),
+        max_lng: Math.min(b.getEast(), AU_BOUNDS.maxLng),
+        max_lat: Math.min(b.getNorth(), AU_BOUNDS.maxLat),
+      };
+    };
+
+    const runSearch = async () => {
+      searchController?.abort();
+      const term = queryRef.current.trim();
+      if (term.length < MIN_QUERY_CHARS) {
+        searchController = null;
+        map.getSource<GeoJSONSource>(HITS_SOURCE)?.setData(toFeatures([]));
+        setResults(null);
+        return;
+      }
+      const current = new AbortController();
+      searchController = current;
+      setSearchState("loading");
+      const { data, error } = await supabase
+        .rpc("businesses_in_bbox", {
+          ...visibleBbox(),
+          only_reviewed: false,
+          max_results: SEARCH_LIMIT,
+          q: term,
+        })
+        .abortSignal(current.signal);
+      if (current.signal.aborted) return;
+      if (error) {
+        setSearchState("error");
+        return;
+      }
+      map.getSource<GeoJSONSource>(HITS_SOURCE)?.setData(toFeatures(data));
+      setResults(data);
+      setSearchState("done");
+    };
+
+    const search = () => {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(runSearch, DEBOUNCE_MS);
+    };
+    searchRef.current = search;
 
     const load = () => {
       clearTimeout(timer);
@@ -102,16 +177,12 @@ export default function MapExplorer() {
         controller?.abort();
         const current = new AbortController();
         controller = current;
-        const b = map.getBounds();
         const lowZoom = map.getZoom() < ALL_PLACES_ZOOM;
         const onlyReviewed = lowZoom || onlyReviewsRef.current;
         setLoadState("loading");
         const { data, error } = await supabase
           .rpc("businesses_in_bbox", {
-            min_lng: Math.max(b.getWest(), AU_BOUNDS.minLng),
-            min_lat: Math.max(b.getSouth(), AU_BOUNDS.minLat),
-            max_lng: Math.min(b.getEast(), AU_BOUNDS.maxLng),
-            max_lat: Math.min(b.getNorth(), AU_BOUNDS.maxLat),
+            ...visibleBbox(),
             only_reviewed: onlyReviewed,
             max_results: MAX_RESULTS,
           })
@@ -121,14 +192,7 @@ export default function MapExplorer() {
           setLoadState("error");
           return;
         }
-        map.getSource<GeoJSONSource>(SOURCE)?.setData({
-          type: "FeatureCollection",
-          features: data.map(({ lng, lat, ...props }) => ({
-            type: "Feature",
-            geometry: { type: "Point", coordinates: [lng, lat] },
-            properties: props,
-          })),
-        });
+        map.getSource<GeoJSONSource>(SOURCE)?.setData(toFeatures(data));
         setNotice(
           onlyReviewsRef.current
             ? null
@@ -232,6 +296,21 @@ export default function MapExplorer() {
           "circle-stroke-width": 2,
         },
       });
+      map.addSource(HITS_SOURCE, {
+        type: "geojson",
+        data: { type: "FeatureCollection", features: [] },
+      });
+      map.addLayer({
+        id: "search-hits",
+        type: "circle",
+        source: HITS_SOURCE,
+        paint: {
+          "circle-color": COLOR.primary,
+          "circle-radius": 8,
+          "circle-stroke-color": COLOR.card,
+          "circle-stroke-width": 2,
+        },
+      });
       map.addLayer({
         id: "place-selected",
         type: "circle",
@@ -245,12 +324,15 @@ export default function MapExplorer() {
         },
       });
       setZoom(map.getZoom());
+      setReady(true);
       load();
+      search();
     });
 
     map.on("moveend", () => {
       setZoom(map.getZoom());
       load();
+      if (queryRef.current.trim().length >= MIN_QUERY_CHARS) search();
     });
 
     map.on("click", async (e: MapMouseEvent) => {
@@ -267,7 +349,9 @@ export default function MapExplorer() {
         return Math.hypot(p.x - x, p.y - y);
       };
       const [feature] = map
-        .queryRenderedFeatures(box, { layers: ["places", "clusters"] })
+        .queryRenderedFeatures(box, {
+          layers: ["search-hits", "places", "clusters"],
+        })
         .sort((a, b) => distance(a) - distance(b));
       if (!feature || feature.geometry.type !== "Point") {
         setSelected(null);
@@ -291,6 +375,12 @@ export default function MapExplorer() {
     map.on("mouseleave", "places", () => {
       map.getCanvas().style.cursor = "";
     });
+    map.on("mouseenter", "search-hits", () => {
+      map.getCanvas().style.cursor = "pointer";
+    });
+    map.on("mouseleave", "search-hits", () => {
+      map.getCanvas().style.cursor = "";
+    });
     map.on("mouseenter", "clusters", () => {
       map.getCanvas().style.cursor = "pointer";
     });
@@ -301,6 +391,8 @@ export default function MapExplorer() {
     return () => {
       clearTimeout(timer);
       controller?.abort();
+      clearTimeout(searchTimer);
+      searchController?.abort();
       map.remove();
       mapRef.current = null;
     };
@@ -315,6 +407,33 @@ export default function MapExplorer() {
       selected?.slug ?? "",
     ]);
   }, [selected]);
+
+  // Mientras hay búsqueda, los pines que no coinciden se atenúan.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map?.getLayer("places")) return;
+    const opacity = searching ? DIM_OPACITY : 1;
+    for (const id of ["places", "clusters"]) {
+      map.setPaintProperty(id, "circle-opacity", opacity);
+      map.setPaintProperty(id, "circle-stroke-opacity", opacity);
+    }
+    map.setPaintProperty("cluster-count", "text-opacity", opacity);
+  }, [searching, ready]);
+
+  const onQueryChange = (value: string) => {
+    setQuery(value);
+    queryRef.current = value;
+    setSelected(null);
+    searchRef.current();
+  };
+
+  const pickResult = (place: MapPlace) => {
+    mapRef.current?.flyTo({
+      center: [place.lng, place.lat],
+      zoom: Math.max(mapRef.current.getZoom(), 15),
+    });
+    setSelected(place);
+  };
 
   const startAdding = useCallback(() => {
     setSelected(null);
@@ -335,6 +454,34 @@ export default function MapExplorer() {
       <div ref={container} className="h-full w-full" />
 
       <div className="pointer-events-none absolute inset-x-0 top-0 flex flex-wrap items-start gap-2 p-4 pr-16">
+        {!adding && (
+          <label className="pointer-events-auto flex h-11 w-full items-center gap-2 rounded-full bg-card px-4 shadow-[0_1px_2px_rgba(31,27,22,0.06),0_4px_16px_rgba(31,27,22,0.06)] focus-within:ring-[3px] focus-within:ring-ring/50">
+            <Search
+              className="size-5 shrink-0 text-muted-foreground"
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
+            <input
+              type="search"
+              aria-label="Find in this area"
+              autoComplete="off"
+              placeholder="Find in this area"
+              value={query}
+              onChange={(e) => onQueryChange(e.target.value)}
+              className="min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:hidden"
+            />
+            {query && (
+              <button
+                type="button"
+                aria-label="Clear search"
+                onClick={() => onQueryChange("")}
+                className="-mr-2 flex size-9 shrink-0 items-center justify-center rounded-full text-muted-foreground outline-none hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50"
+              >
+                <X strokeWidth={1.75} className="size-4" />
+              </button>
+            )}
+          </label>
+        )}
         {!adding && (
           <button
             type="button"
@@ -358,7 +505,11 @@ export default function MapExplorer() {
             Only with reviews
           </button>
         )}
-        <StatusPill loadState={loadState} notice={notice} adding={adding} />
+        <StatusPill
+          loadState={loadState}
+          notice={searching ? null : notice}
+          adding={adding}
+        />
       </div>
 
       {adding && (
@@ -405,7 +556,17 @@ export default function MapExplorer() {
         />
       )}
 
-      {!adding && !selected && (
+      {!adding && !selected && searching && (
+        <SearchResultsSheet
+          query={query.trim()}
+          state={searchState}
+          results={results ?? []}
+          onPick={pickResult}
+          onAdd={startAdding}
+        />
+      )}
+
+      {!adding && !selected && !searching && (
         <div className="absolute bottom-8 left-4">
           <Button
             variant="outline"
