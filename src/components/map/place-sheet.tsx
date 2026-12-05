@@ -1,7 +1,7 @@
 import { X } from "lucide-react";
 import Link from "next/link";
 
-import { RatingBars, ratingRows } from "@/components/business/rating-bars";
+import { ratingRows } from "@/components/business/rating-bars";
 import { Button } from "@/components/ui/button";
 import { formatScore, overallScore } from "@/lib/aggregates";
 import { RATING_LABELS } from "@/lib/constants";
@@ -82,7 +82,21 @@ export function PlaceSheet({
               from {count} {count === 1 ? "review" : "reviews"}
             </span>
           </p>
-          <RatingBars rows={rows} />
+          <ul className="flex flex-col gap-1.5">
+            {rows.map((r) => (
+              <li
+                key={r.label}
+                className="flex items-center justify-between text-sm"
+              >
+                <span className="font-medium">{r.label}</span>
+                <span className="font-bold">
+                  {formatScore(r.value)}
+                  <span aria-hidden="true">/5</span>
+                  <span className="sr-only"> out of 5</span>
+                </span>
+              </li>
+            ))}
+          </ul>
         </>
       ) : (
         <p className="text-sm text-muted-foreground">No reviews yet</p>
