@@ -64,15 +64,12 @@ export function StillOpenQuestion({
   myAnswer: "yes" | "no" | null;
 }) {
   if (openStatus === "closed") return null;
-  const label = myAnswer
-    ? `Thanks, you said ${myAnswer === "yes" ? "Yes" : "No"}.`
-    : "Still open?";
   return (
     <section
-      aria-label="Is this place still open?"
+      aria-labelledby="still-open-label"
       className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground"
     >
-      <span>{label}</span>
+      <span id="still-open-label">Is this place still open?</span>
       {signedIn ? (
         <form action={answerOpen.bind(null, slug)} className="flex gap-1.5">
           {(["yes", "no"] as const).map((answer) => (
