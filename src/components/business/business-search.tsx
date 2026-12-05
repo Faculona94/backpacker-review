@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 
 import { trackSearch } from "@/lib/analytics";
-import { placeMeta } from "@/lib/format";
+import { searchMeta } from "@/lib/format";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 
@@ -104,7 +104,7 @@ export function BusinessSearch() {
             active >= 0 ? `${listId}-${active}` : undefined
           }
           autoComplete="off"
-          placeholder="Search a farm, café, hostel…"
+          placeholder="Search a business, e.g. cafe margaret river"
           value={query}
           onChange={(e) => {
             setQuery(e.target.value);
@@ -138,7 +138,7 @@ export function BusinessSearch() {
                 >
                   <span className="text-base font-semibold">{r.name}</span>
                   <span className="text-xs font-medium text-muted-foreground">
-                    {placeMeta(r)}
+                    {searchMeta(r)}
                   </span>
                 </Link>
               </li>
