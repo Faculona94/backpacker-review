@@ -221,19 +221,19 @@ async function BusinessContent({ params }: { params: Params }) {
         )}
       </section>
 
-      <StillOpenQuestion
-        slug={business.slug}
-        openStatus={openStatus}
-        signedIn={userId !== null}
-        myAnswer={myAnswer}
-      />
-
       <Button asChild size="lg" className="h-[52px] w-full">
         <Link href={`/b/${business.slug}/review`}>
           <Plus strokeWidth={2} className="size-5" />
           Write a review
         </Link>
       </Button>
+
+      <StillOpenQuestion
+        slug={business.slug}
+        openStatus={openStatus}
+        signedIn={userId !== null}
+        myAnswer={myAnswer}
+      />
 
       {business.source === "fsq" && (
         <p className="text-xs text-muted-foreground">

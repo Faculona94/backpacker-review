@@ -2,9 +2,9 @@ import { Check, X } from "lucide-react";
 import Link from "next/link";
 
 import { answerOpen } from "@/app/b/[slug]/actions";
-import { Button } from "@/components/ui/button";
 import { SubmitButton } from "@/components/ui/submit-button";
 import type { OpenStatus } from "@/lib/constants";
+import { cn } from "@/lib/utils";
 
 const monthYear = new Intl.DateTimeFormat("en-AU", {
   month: "short",
@@ -48,7 +48,10 @@ export function ClosedBanner({ openStatus }: { openStatus: OpenStatus }) {
   );
 }
 
-/** Pregunta de 1 toque. Requiere login (2 "No" de usuarios distintos ocultan el negocio). */
+/**
+ * Pregunta de 1 toque, discreta (línea gris al pie de la ficha). Requiere
+ * login (2 "No" de usuarios distintos ocultan el negocio).
+ */
 export function StillOpenQuestion({
   slug,
   openStatus,
@@ -61,48 +64,46 @@ export function StillOpenQuestion({
   myAnswer: "yes" | "no" | null;
 }) {
   if (openStatus === "closed") return null;
+  const label = myAnswer
+    ? `Thanks, you said ${myAnswer === "yes" ? "Yes" : "No"}.`
+    : "Still open?";
   return (
     <section
-      aria-labelledby="still-open-heading"
-      className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-4"
+      aria-label="Is this place still open?"
+      className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground"
     >
-      <div className="flex flex-col gap-0.5">
-        <h2 id="still-open-heading" className="text-sm font-semibold">
-          Is this place still open?
-        </h2>
-        <p className="text-xs text-muted-foreground">
-          {myAnswer
-            ? `Thanks, you said ${myAnswer === "yes" ? "it's open" : "it's closed"}. You can change your answer.`
-            : "One tap helps keep the map accurate."}
-        </p>
-      </div>
+      <span>{label}</span>
       {signedIn ? (
-        <form action={answerOpen.bind(null, slug)} className="grid grid-cols-2 gap-2">
-          <SubmitButton
-            name="answer"
-            value="yes"
-            variant={myAnswer === "yes" ? "secondary" : "outline"}
-            aria-pressed={myAnswer === "yes"}
-          >
-            {myAnswer === "yes" && <Check strokeWidth={2} aria-hidden="true" />}
-            Yes
-          </SubmitButton>
-          <SubmitButton
-            name="answer"
-            value="no"
-            variant={myAnswer === "no" ? "secondary" : "outline"}
-            aria-pressed={myAnswer === "no"}
-          >
-            {myAnswer === "no" && <Check strokeWidth={2} aria-hidden="true" />}
-            No
-          </SubmitButton>
+        <form action={answerOpen.bind(null, slug)} className="flex gap-1.5">
+          {(["yes", "no"] as const).map((answer) => (
+            <SubmitButton
+              key={answer}
+              name="answer"
+              value={answer}
+              variant="ghost"
+              size="sm"
+              aria-pressed={myAnswer === answer}
+              className={cn(
+                "h-7 gap-1 bg-secondary px-3 text-xs font-medium hover:bg-secondary/70",
+                myAnswer === answer
+                  ? "text-foreground"
+                  : "text-muted-foreground",
+              )}
+            >
+              {myAnswer === answer && (
+                <Check strokeWidth={2} className="size-3" aria-hidden="true" />
+              )}
+              {answer === "yes" ? "Yes" : "No"}
+            </SubmitButton>
+          ))}
         </form>
       ) : (
-        <Button asChild variant="outline" className="w-full">
-          <Link href={`/login?next=${encodeURIComponent(`/b/${slug}`)}`}>
-            Log in to answer
-          </Link>
-        </Button>
+        <Link
+          href={`/login?next=${encodeURIComponent(`/b/${slug}`)}`}
+          className="underline underline-offset-4 hover:text-foreground"
+        >
+          Log in to answer
+        </Link>
       )}
     </section>
   );
