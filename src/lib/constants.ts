@@ -91,23 +91,36 @@ export const RATING_HINTS: Partial<Record<RatingKey, string>> = {
 };
 
 /** Tags curados: lista cerrada, sin texto libre. Describen hechos, no personas. */
+export const REVIEW_TAG_KINDS = ["pro", "con"] as const;
+export type ReviewTagKind = (typeof REVIEW_TAG_KINDS)[number];
+
+type TagOption<T extends string> = Option<T> & { readonly kind: ReviewTagKind };
+
+/** Orden = orden de display (pros primero). Los slugs nunca cambian: van en DB. */
 export const REVIEW_TAGS = [
-  { value: "paid_on_time", label: "Paid on time" },
-  { value: "late_pay", label: "Late pay" },
-  { value: "overtime_paid", label: "Overtime paid" },
-  { value: "super_paid", label: "Super paid" },
-  { value: "regular_hours", label: "Regular hours" },
-  { value: "hours_cut_often", label: "Hours often cut" },
-  { value: "breaks_given", label: "Breaks given" },
-  { value: "training_provided", label: "Training provided" },
-  { value: "safety_gear_provided", label: "Safety gear provided" },
-  { value: "heat_exposure", label: "Heat exposure" },
-  { value: "transport_provided", label: "Transport provided" },
-  { value: "accommodation_provided", label: "Accommodation provided" },
-  { value: "rent_deducted_from_pay", label: "Rent deducted from pay" },
-  { value: "weather_dependent", label: "Work depends on weather" },
-  { value: "remote_location", label: "Remote location" },
-] as const satisfies readonly Option<string>[];
+  // Pros
+  { value: "paid_on_time", label: "Paid on time", kind: "pro" },
+  { value: "overtime_paid", label: "Overtime paid", kind: "pro" },
+  { value: "super_paid", label: "Super paid", kind: "pro" },
+  { value: "regular_hours", label: "Regular hours", kind: "pro" },
+  { value: "breaks_given", label: "Breaks given", kind: "pro" },
+  { value: "training_provided", label: "Training provided", kind: "pro" },
+  { value: "safety_gear_provided", label: "Safety gear provided", kind: "pro" },
+  { value: "transport_provided", label: "Transport provided", kind: "pro" },
+  { value: "accommodation_provided", label: "Accommodation provided", kind: "pro" },
+  { value: "flexible_roster", label: "Flexible roster", kind: "pro" },
+  { value: "supportive_team", label: "Supportive team", kind: "pro" },
+  // Cons
+  { value: "late_pay", label: "Late pay", kind: "con" },
+  { value: "unpaid_overtime", label: "Unpaid overtime", kind: "con" },
+  { value: "hours_cut_often", label: "Hours often cut", kind: "con" },
+  { value: "short_notice_shifts", label: "Shifts changed at short notice", kind: "con" },
+  { value: "no_breaks", label: "No breaks given", kind: "con" },
+  { value: "heat_exposure", label: "Heat exposure", kind: "con" },
+  { value: "rent_deducted_from_pay", label: "Rent deducted from pay", kind: "con" },
+  { value: "weather_dependent", label: "Work depends on weather", kind: "con" },
+  { value: "remote_location", label: "Remote location", kind: "con" },
+] as const satisfies readonly TagOption<string>[];
 export type ReviewTag = (typeof REVIEW_TAGS)[number]["value"];
 export const REVIEW_TAG_VALUES = values(REVIEW_TAGS);
 

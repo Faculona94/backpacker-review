@@ -7,6 +7,7 @@ import {
   overallScore,
   statsSummary,
   toStats,
+  topTags,
   type ReviewStats,
 } from "./aggregates";
 import { MINIMUM_WAGE } from "./constants";
@@ -118,5 +119,62 @@ describe("factTiles", () => {
     const t = byKey(stats({ avgHourly: null, counts88Applicable: 0 }));
     assert.equal(t.pay.value, "Piece rate");
     assert.equal(t["88_days"].tone, "neutral");
+  });
+});
+
+describe("topTags", () => {
+  const reviews = [
+    ["paid_on_time", "late_pay", "heat_exposure"],
+    ["paid_on_time", "transport_provided", "heat_exposure"],
+    ["paid_on_time", "super_paid", "remote_location"],
+    ["super_paid", "flexible_roster", "unpaid_overtime"],
+    ["breaks_given"],
+    [],
+  ];
+
+  it("counts mentions per kind, most mentioned first, top 3", () => {
+    assert.deepEqual(
+      topTags(reviews, "pro").map((t) => [t.value, t.count]),
+      [
+        ["paid_on_time", 3],
+        ["super_paid", 2],
+        ["breaks_given", 1],
+      ],
+    );
+    assert.deepEqual(
+      topTags(reviews, "con").map((t) => [t.value, t.count]),
+      [
+        ["heat_exposure", 2],
+        ["late_pay", 1],
+        ["unpaid_overtime", 1],
+      ],
+    );
+  });
+
+  it("breaks ties by REVIEW_TAGS order and carries labels", () => {
+    const top = topTags([["remote_location", "late_pay"]], "con");
+    assert.deepEqual(
+      top,
+      [
+        { value: "late_pay", label: "Late pay", count: 1 },
+        { value: "remote_location", label: "Remote location", count: 1 },
+      ],
+    );
+  });
+
+  it("ignores unknown slugs and duplicate tags within a review", () => {
+    assert.deepEqual(
+      topTags([["paid_on_time", "paid_on_time", "not_a_tag"]], "pro"),
+      [{ value: "paid_on_time", label: "Paid on time", count: 1 }],
+    );
+  });
+
+  it("returns nothing when there are no tags of that kind", () => {
+    assert.deepEqual(topTags([["paid_on_time"], []], "con"), []);
+    assert.deepEqual(topTags([], "pro"), []);
+  });
+
+  it("respects a custom limit", () => {
+    assert.equal(topTags(reviews, "pro", 5).length, 5);
   });
 });

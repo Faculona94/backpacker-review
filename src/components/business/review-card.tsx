@@ -1,7 +1,12 @@
 import { Check, X } from "lucide-react";
 import Link from "next/link";
 
-import { EMPLOYMENT_BASES, JOB_ROLES, REVIEW_TAGS } from "@/lib/constants";
+import {
+  EMPLOYMENT_BASES,
+  JOB_ROLES,
+  REVIEW_TAGS,
+  type ReviewTagKind,
+} from "@/lib/constants";
 import { hourlyRate, monthYear } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -32,9 +37,16 @@ const roleLabel = new Map<string, string>(
 const basisLabel = new Map<string, string>(
   EMPLOYMENT_BASES.map((b) => [b.value, b.label]),
 );
-const tagLabel = new Map<string, string>(
-  REVIEW_TAGS.map((t) => [t.value, t.label]),
-);
+/** Tags de la reseña agrupados por kind, en el orden de `REVIEW_TAGS`. */
+function tagGroups(tags: string[]) {
+  const mine = new Set(tags);
+  const pick = (kind: ReviewTagKind) =>
+    REVIEW_TAGS.filter((t) => t.kind === kind && mine.has(t.value));
+  return [
+    { title: "Pros", tone: "good", tags: pick("pro") },
+    { title: "Cons", tone: "bad", tags: pick("con") },
+  ] as const;
+}
 
 function facts(r: PublicReview): Fact[] {
   const out: Fact[] = [];
@@ -58,10 +70,6 @@ function facts(r: PublicReview): Fact[] {
     out.push({ label: "Doesn't count for 88 days", tone: "bad" });
   if (r.weekly_hours)
     out.push({ label: `~${r.weekly_hours} h/week`, tone: "neutral" });
-  for (const tag of r.tags) {
-    const label = tagLabel.get(tag);
-    if (label) out.push({ label, tone: "neutral" });
-  }
   return out;
 }
 
@@ -118,6 +126,21 @@ export function ReviewCard({
           <FactChip key={f.label} fact={f} />
         ))}
       </ul>
+      {tagGroups(review.tags).map(
+        (g) =>
+          g.tags.length > 0 && (
+            <div key={g.title} className="flex flex-col gap-1">
+              <h4 className="text-xs font-semibold text-muted-foreground">
+                {g.title}
+              </h4>
+              <ul className="flex flex-wrap gap-1.5" aria-label={g.title}>
+                {g.tags.map((t) => (
+                  <FactChip key={t.value} fact={{ label: t.label, tone: g.tone }} />
+                ))}
+              </ul>
+            </div>
+          ),
+      )}
       {review.comment && (
         <p className="text-sm leading-5 whitespace-pre-line">
           {review.comment}

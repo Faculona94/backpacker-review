@@ -28,6 +28,7 @@ import {
   RATING_HINTS,
   RATING_LABELS,
   REVIEW_COMMENT_MAX,
+  REVIEW_TAG_KINDS,
   REVIEW_TAGS,
 } from "@/lib/constants";
 import { checkCommentText } from "@/lib/moderation";
@@ -395,42 +396,61 @@ export function ReviewForm({
         />
       </Section>
 
-      <Section title="Tags" hint="pick any">
-        <div className="flex flex-wrap gap-2">
-          {REVIEW_TAGS.map((t) => {
-            const on = values.tags.includes(t.value);
-            return (
-              <label
-                key={t.value}
-                className={cn(
-                  "inline-flex h-9 cursor-pointer items-center rounded-full border px-3.5 text-sm font-semibold",
-                  focusRing,
-                  on
-                    ? "border-foreground bg-foreground text-background"
-                    : "border-border bg-card text-foreground",
-                )}
-              >
-                <input
-                  type="checkbox"
-                  name="tags"
-                  value={t.value}
-                  checked={on}
-                  onChange={() =>
-                    set(
-                      "tags",
-                      on
-                        ? values.tags.filter((x) => x !== t.value)
-                        : [...values.tags, t.value],
-                    )
-                  }
-                  className="sr-only"
-                />
-                {t.label}
-              </label>
-            );
-          })}
-        </div>
-      </Section>
+      {REVIEW_TAG_KINDS.map((kind) => (
+        <Section
+          key={kind}
+          title={kind === "pro" ? "Pros" : "Cons"}
+          hint="optional, pick any"
+        >
+          <ul className="flex flex-col gap-2">
+            {REVIEW_TAGS.filter((t) => t.kind === kind).map((t) => {
+              const on = values.tags.includes(t.value);
+              const Icon = kind === "pro" ? Check : X;
+              return (
+                <li key={t.value}>
+                  <label
+                    className={cn(
+                      "flex min-h-11 cursor-pointer items-center gap-3 rounded-2xl border px-3.5 py-2 text-sm font-semibold",
+                      focusRing,
+                      on && kind === "pro" && "border-good bg-good-soft",
+                      on && kind === "con" && "border-bad bg-bad-soft",
+                      !on && "border-border bg-card",
+                    )}
+                  >
+                    <input
+                      type="checkbox"
+                      name="tags"
+                      value={t.value}
+                      checked={on}
+                      onChange={() =>
+                        set(
+                          "tags",
+                          on
+                            ? values.tags.filter((x) => x !== t.value)
+                            : [...values.tags, t.value],
+                        )
+                      }
+                      className={cn(
+                        "size-[18px] shrink-0 outline-none",
+                        kind === "pro" ? "accent-good" : "accent-bad",
+                      )}
+                    />
+                    <Icon
+                      strokeWidth={2.5}
+                      className={cn(
+                        "size-4 shrink-0",
+                        kind === "pro" ? "text-good" : "text-bad",
+                      )}
+                      aria-hidden="true"
+                    />
+                    {t.label}
+                  </label>
+                </li>
+              );
+            })}
+          </ul>
+        </Section>
+      ))}
 
       <label className="flex flex-col gap-1.5 text-sm font-semibold">
         <span>

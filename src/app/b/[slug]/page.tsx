@@ -26,8 +26,10 @@ import {
   STATS_COLUMNS,
   statsSummary,
   toStats,
+  topTags,
   type FactTile,
   type ReviewStats,
+  type TagCount,
 } from "@/lib/aggregates";
 import { getUserId } from "@/lib/auth";
 import {
@@ -196,6 +198,7 @@ async function BusinessContent({ params }: { params: Params }) {
 
       {stats.reviewCount > 0 && <Facts stats={stats} />}
       {stats.reviewCount > 0 && <Ratings stats={stats} />}
+      <ProsCons tagLists={list.map((r) => r.tags)} />
 
       <section
         className="flex flex-col gap-3"
@@ -327,5 +330,56 @@ function Ratings({ stats }: { stats: ReviewStats }) {
       </h2>
       <RatingBars rows={rows} />
     </section>
+  );
+}
+
+/** Top 3 pros y top 3 cons más mencionados (sobre reseñas `published`). */
+function ProsCons({ tagLists }: { tagLists: string[][] }) {
+  const groups = [
+    { title: "Pros", tone: "good", tags: topTags(tagLists, "pro") },
+    { title: "Cons", tone: "bad", tags: topTags(tagLists, "con") },
+  ] as const;
+  if (groups.every((g) => g.tags.length === 0)) return null;
+
+  return (
+    <section aria-labelledby="pros-cons-heading" className="flex flex-col gap-3">
+      <h2 id="pros-cons-heading" className="text-lg leading-6 font-bold">
+        Pros &amp; cons
+      </h2>
+      {groups.map(
+        (g) =>
+          g.tags.length > 0 && (
+            <div key={g.title} className="flex flex-col gap-1.5">
+              <h3 className="text-xs font-semibold tracking-[0.06em] text-muted-foreground uppercase">
+                {g.title}
+              </h3>
+              <ul className="flex flex-wrap gap-1.5" aria-label={g.title}>
+                {g.tags.map((t) => (
+                  <TagCountChip key={t.value} tag={t} tone={g.tone} />
+                ))}
+              </ul>
+            </div>
+          ),
+      )}
+    </section>
+  );
+}
+
+function TagCountChip({ tag, tone }: { tag: TagCount; tone: "good" | "bad" }) {
+  const Icon = tone === "good" ? Check : X;
+  return (
+    <li
+      className={cn(
+        "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold",
+        tone === "good" ? "bg-good-soft text-good" : "bg-bad-soft text-bad",
+      )}
+    >
+      <Icon strokeWidth={2.5} className="size-3.5" aria-hidden="true" />
+      {tag.label} · {tag.count}
+      <span className="sr-only">
+        {" "}
+        {tag.count === 1 ? "review" : "reviews"}
+      </span>
+    </li>
   );
 }
