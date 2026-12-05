@@ -83,7 +83,7 @@ async function loadQueues() {
     admin
       .from("businesses")
       .select(
-        "id, slug, name, address, locality, region, category, website, fsq_date_refreshed, business_checks (source, result, checked_at)",
+        "id, slug, name, address, locality, region, category, fsq_date_refreshed, business_checks (source, result)",
       )
       .eq("open_status", "likely_closed")
       .order("name", { ascending: true }),
@@ -109,9 +109,7 @@ async function loadQueues() {
     reported: reportedWithDeadline,
     businesses: businesses.data ?? [],
     likelyClosed: (likelyClosed.data ?? []).map((b) => {
-      const checks = [...b.business_checks].sort(
-        (x, y) => Date.parse(y.checked_at) - Date.parse(x.checked_at),
-      );
+      const checks = b.business_checks;
       return {
         ...b,
         noVotes: checks.filter(
@@ -120,9 +118,6 @@ async function loadQueues() {
         yesVotes: checks.filter(
           (c) => c.source === "community" && c.result === "open",
         ).length,
-        website: b.website
-          ? { url: b.website, last: checks.find((c) => c.source === "website") }
-          : null,
       };
     }),
   };
@@ -278,8 +273,6 @@ async function Queues() {
               )}
               <p className="text-xs font-medium text-muted-foreground">
                 {b.noVotes} said closed · {b.yesVotes} said open
-                {b.website &&
-                  ` · website ${b.website.last ? `${b.website.last.result === "down" ? "down" : "ok"} (${dateFormat.format(new Date(b.website.last.checked_at))})` : "not checked"}`}
                 {b.fsq_date_refreshed &&
                   ` · Foursquare data from ${dateFormat.format(new Date(b.fsq_date_refreshed))}`}
               </p>

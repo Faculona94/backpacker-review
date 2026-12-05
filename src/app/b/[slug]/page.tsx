@@ -2,7 +2,6 @@ import { Check, ChevronLeft, MapPin, Plus, X } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { after } from "next/server";
 import { cache, Suspense } from "react";
 
 import { TrackEvent } from "@/components/analytics/track-event";
@@ -33,7 +32,6 @@ import { getUserId } from "@/lib/auth";
 import { MINIMUM_WAGE, type OpenStatus } from "@/lib/constants";
 import { hourlyRate, placeMeta } from "@/lib/format";
 import { SITE_NAME } from "@/lib/site";
-import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { cn } from "@/lib/utils";
 
@@ -101,17 +99,6 @@ async function BusinessContent({ params }: { params: Params }) {
   const { slug } = await params;
   const business = await getBusiness(slug);
   if (!business) notFound();
-
-  // Vistas por día: el cron verifica primero los negocios más vistos.
-  after(async () => {
-    try {
-      await createAdminClient().rpc("record_business_view", {
-        p_business_id: business.id,
-      });
-    } catch {
-      // Sin secret key (dev) o error puntual: no afecta la ficha.
-    }
-  });
 
   const supabase = await createClient();
   const userId = await getUserId();

@@ -66,7 +66,6 @@ type PlaceRow = {
   region: string | null;
   postcode: string | null;
   category: string | null;
-  website: string | null;
   date_refreshed: string | null;
   lng: number;
   lat: number;
@@ -182,7 +181,7 @@ async function readPlaces(): Promise<{
     WITH au AS (
       SELECT
         fsq_place_id, name, address, locality, region, postcode, latitude, longitude,
-        website, date_refreshed,
+        date_refreshed,
         list_filter(fsq_category_labels, lambda l: ${labelMatch}) AS labels,
         coalesce(unresolved_flags, []::VARCHAR[]) AS flags,
         date_closed IS NOT NULL
@@ -204,7 +203,6 @@ async function readPlaces(): Promise<{
       nullif(trim(region), '') AS region,
       nullif(trim(postcode), '') AS postcode,
       string_split(labels[1], ' > ')[-1] AS category,
-      left(nullif(trim(website), ''), 500) AS website,
       CAST(TRY_CAST(date_refreshed AS DATE) AS VARCHAR) AS date_refreshed,
       longitude AS lng,
       latitude AS lat
@@ -231,34 +229,33 @@ async function upsert(pg: Client, rows: PlaceRow[], runAt: Date) {
       `
       insert into public.businesses
         (fsq_place_id, slug, name, address, locality, region, category,
-         website, fsq_date_refreshed, location, source, status, refreshed_at)
+         fsq_date_refreshed, location, source, status, refreshed_at)
       select
         t.fsq_place_id, t.slug, t.name, t.address, t.locality, t.region, t.category,
-        t.website, t.date_refreshed,
+        t.date_refreshed,
         extensions.st_setsrid(extensions.st_makepoint(t.lng, t.lat), 4326)::extensions.geography,
-        'fsq', 'published', $12
+        'fsq', 'published', $11
       from unnest(
         $1::text[], $2::text[], $3::text[], $4::text[], $5::text[], $6::text[],
-        $7::text[], $8::text[], $9::date[], $10::float8[], $11::float8[]
+        $7::text[], $8::date[], $9::float8[], $10::float8[]
       ) as t(fsq_place_id, slug, name, address, locality, region, category,
-             website, date_refreshed, lng, lat)
+             date_refreshed, lng, lat)
       on conflict (fsq_place_id) do update set
         name = excluded.name,
         address = excluded.address,
         locality = excluded.locality,
         region = excluded.region,
         category = excluded.category,
-        website = excluded.website,
         fsq_date_refreshed = excluded.fsq_date_refreshed,
         location = excluded.location,
         refreshed_at = excluded.refreshed_at
       -- Solo reescribe filas que cambiaron: evita duplicar la tabla cada mes.
       where (businesses.name, businesses.address, businesses.locality,
-             businesses.region, businesses.category, businesses.website,
+             businesses.region, businesses.category,
              businesses.fsq_date_refreshed, businesses.location::text)
         is distinct from
             (excluded.name, excluded.address, excluded.locality,
-             excluded.region, excluded.category, excluded.website,
+             excluded.region, excluded.category,
              excluded.fsq_date_refreshed, excluded.location::text)
       `,
       [
@@ -269,7 +266,6 @@ async function upsert(pg: Client, rows: PlaceRow[], runAt: Date) {
         batch.map((r) => r.locality),
         batch.map((r) => normalizeState(r.region, r.postcode)),
         batch.map((r) => r.category),
-        batch.map((r) => r.website),
         batch.map((r) => r.date_refreshed),
         batch.map((r) => r.lng),
         batch.map((r) => r.lat),

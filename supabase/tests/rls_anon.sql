@@ -61,11 +61,6 @@ begin
     raise exception 'FAIL: anon lee business_checks';
   exception when insufficient_privilege then null;
   end;
-  begin
-    perform 1 from public.business_views limit 1;
-    raise exception 'FAIL: anon lee business_views';
-  exception when insufficient_privilege then null;
-  end;
 
   -- Filas no publicadas.
   select count(*) into n from public.businesses where status <> 'published';
@@ -82,16 +77,6 @@ begin
   begin
     perform private.is_admin();
     raise exception 'FAIL: anon ejecuta private.is_admin';
-  exception when insufficient_privilege then null;
-  end;
-  begin
-    perform public.record_business_view(gen_random_uuid());
-    raise exception 'FAIL: anon ejecuta record_business_view';
-  exception when insufficient_privilege then null;
-  end;
-  begin
-    perform 1 from public.businesses_to_verify();
-    raise exception 'FAIL: anon ejecuta businesses_to_verify';
   exception when insufficient_privilege then null;
   end;
 
