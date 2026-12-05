@@ -86,14 +86,13 @@ Prompt de arranque: **"Fase N del RUNBOOK."** Todo lo demás está acá y en CLA
 Principio: **no verificar los 242k; verificar solo lo que la gente ve** (fichas visitadas, resultados de búsqueda, pines con zoom alto). La antigüedad del dato es una señal débil, nunca motivo para ocultar sola.
 - **Señales que se guardan** en `business_checks` (business_id, source, result, checked_at) y resumen en `businesses.open_status` (`open|unknown|likely_closed|closed`) + `last_verified_at`:
   1. **Comunidad (la principal):** en la ficha, pregunta de 1 toque "Is this place still open? Yes / No". Muestra "Confirmed open · Dec 2026". 2 "No" de usuarios distintos sin "Yes" posterior → `likely_closed` (se oculta de mapa/búsqueda) + cola en `/admin`.
-  2. **ABN Lookup (gratis, gobierno):** si hay ABN asociado (del claim o match por nombre+postcode con alta confianza), ABN cancelado → `likely_closed`. Requiere GUID gratuito de ABR (`ABR_GUID` en Vercel/Actions).
-  3. **Website:** si FSQ trae website, chequeo HTTP en el Action mensual; dominio caído/expirado suma como señal débil (nunca oculta sola).
-  4. **FSQ:** re-import mensual; `date_closed`/flags de cierre → `closed`. `date_refreshed` se guarda solo como señal débil.
-- **Verificación lazy:** un job (Vercel Cron / Action) toma los negocios más vistos de la semana (PostHog o contador propio) sin chequeo en 90 días y corre las señales 2–3.
+  2. **FSQ:** re-import mensual; `date_closed`/flags de cierre en un negocio con reseñas → `closed` (sin reseñas lo borra el prune, como antes). `date_refreshed` se guarda solo como dato para `/admin`.
+  3. **Admin:** en la cola "Likely closed", "Mark closed" (final para la comunidad) o "Still open" (reinicia el conteo de "No").
+- **Descartado (decisión del dueño, 2026-12-04/05):** ABN Lookup, chequeo HTTP de websites y la verificación lazy de los más vistos (con su contador de vistas).
 - **Menos ruido en el mapa:** con zoom bajo solo negocios con reseñas (+ clusters); el resto como puntos chicos con zoom alto. Toggle "Only with reviews".
 - Nada se borra: solo cambia `open_status`. Con reseñas, la ficha queda con banner "Reported closed".
 - **Opcional / a evaluar aparte:** Google Places `businessStatus` para los más vistos (cuota gratis limitada y términos de uso de Google que restringen guardar sus datos) → no implementar sin decisión del dueño.
-- **Listo cuando:** la ficha muestra "Confirmed open · fecha" tras un Yes; 2 No ocultan el negocio y lo mandan a `/admin`; el job lazy registra checks en `business_checks`.
+- **Listo cuando:** la ficha muestra "Confirmed open · fecha" tras un Yes; 2 No ocultan el negocio y lo mandan a `/admin`; el re-import marca `closed` los cerrados con reseñas.
 
 ## Fase 8.3 — Búsqueda por nombre + lugar y dentro del mapa
 - **"Nombre + lugar" en un solo campo** ("morries margaret river", "morries, margaret river"): tabla/vista `localities` (locality, region, centroide, nombre normalizado) con índice trigram. La RPC detecta si el final (o lo que va después de la coma) coincide con una localidad conocida; separa nombre/lugar y rankea: similitud de nombre + bonus fuerte si coincide localidad/región + cercanía al centroide. Sin lugar detectado → igual que hoy, desempatando por cercanía al usuario o al viewport si se conoce.

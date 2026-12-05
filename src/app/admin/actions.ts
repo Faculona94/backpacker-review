@@ -4,12 +4,14 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { requireAdmin } from "@/lib/auth";
+import { refreshOpenStatus } from "@/lib/curation";
 import { appendReason } from "@/lib/moderation";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 const id = z.uuid();
 const reviewDecision = z.enum(["publish", "remove"]);
 const businessDecision = z.enum(["publish", "reject"]);
+const openDecision = z.enum(["open", "closed"]);
 
 /**
  * publish: held → published, o restaurar una reportada/oculta (descarta sus reportes).
@@ -70,4 +72,34 @@ export async function moderateBusiness(
   if (error) throw new Error("Couldn't update the business.");
 
   revalidatePath("/admin");
+}
+
+/**
+ * Cola "Likely closed": admin confirma cerrado (final para la comunidad) o
+ * abierto (reinicia el conteo de "No"). Queda como check `admin`; nada se borra.
+ */
+export async function curateBusiness(
+  businessId: string,
+  decision: "open" | "closed",
+): Promise<void> {
+  await requireAdmin();
+  const bid = id.parse(businessId);
+  const d = openDecision.parse(decision);
+  const admin = createAdminClient();
+
+  const { data: business } = await admin
+    .from("businesses")
+    .select("slug")
+    .eq("id", bid)
+    .maybeSingle();
+  if (!business) return;
+
+  const { error } = await admin
+    .from("business_checks")
+    .insert({ business_id: bid, source: "admin", result: d });
+  if (error) throw new Error("Couldn't save the decision.");
+  await refreshOpenStatus(admin, bid);
+
+  revalidatePath("/admin");
+  revalidatePath(`/b/${business.slug}`);
 }

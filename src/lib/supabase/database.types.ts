@@ -15,16 +15,61 @@ export type Database = {
   }
   public: {
     Tables: {
+      business_checks: {
+        Row: {
+          business_id: string
+          checked_at: string
+          id: string
+          result: string
+          source: string
+          user_id: string | null
+        }
+        Insert: {
+          business_id: string
+          checked_at?: string
+          id?: string
+          result: string
+          source: string
+          user_id?: string | null
+        }
+        Update: {
+          business_id?: string
+          checked_at?: string
+          id?: string
+          result?: string
+          source?: string
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "business_checks_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "business_checks_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       businesses: {
         Row: {
           address: string | null
           category: string | null
           created_at: string
+          fsq_date_refreshed: string | null
           fsq_place_id: string | null
           id: string
+          last_verified_at: string | null
           locality: string | null
           location: unknown
           name: string
+          open_status: string
           refreshed_at: string | null
           region: string | null
           slug: string
@@ -35,11 +80,14 @@ export type Database = {
           address?: string | null
           category?: string | null
           created_at?: string
+          fsq_date_refreshed?: string | null
           fsq_place_id?: string | null
           id?: string
+          last_verified_at?: string | null
           locality?: string | null
           location?: unknown
           name: string
+          open_status?: string
           refreshed_at?: string | null
           region?: string | null
           slug: string
@@ -50,11 +98,14 @@ export type Database = {
           address?: string | null
           category?: string | null
           created_at?: string
+          fsq_date_refreshed?: string | null
           fsq_place_id?: string | null
           id?: string
+          last_verified_at?: string | null
           locality?: string | null
           location?: unknown
           name?: string
+          open_status?: string
           refreshed_at?: string | null
           region?: string | null
           slug?: string

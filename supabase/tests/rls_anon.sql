@@ -1,6 +1,6 @@
--- Test rápido de RLS/grants para el rol anon (Fase 8.1).
+-- Test rápido de RLS/grants para el rol anon (Fase 8.1; curaduría Fase 8.2).
 -- Correr como postgres (SQL editor o MCP execute_sql). Inserta un negocio
--- `pending` de prueba y todo termina en rollback (no deja nada). Si algo falla,
+-- `pending` y uno `likely_closed` de prueba y todo termina en rollback (no deja nada). Si algo falla,
 -- corta con "FAIL: ..."; si pasa, devuelve una fila con 'ok'.
 begin;
 
@@ -16,6 +16,11 @@ begin
   values ('rls-test-pending-zqx', 'Zqxrls Pending Farm', 'farm',
           extensions.st_setsrid(extensions.st_makepoint(133.0001, -25.0001), 4326)::extensions.geography,
           'user', 'pending');
+  -- Publicado pero marcado likely_closed: las RPC no lo deben devolver.
+  insert into public.businesses (slug, name, category, location, source, status, open_status)
+  values ('rls-test-closed-zqx', 'Zqxrls Closed Farm', 'farm',
+          extensions.st_setsrid(extensions.st_makepoint(133.0002, -25.0002), 4326)::extensions.geography,
+          'user', 'published', 'likely_closed');
 
   -- Filas no públicas que anon NO debe ver (como postgres, para saber que el test prueba algo).
   select count(*) into hidden_businesses from public.businesses where status <> 'published';
@@ -51,6 +56,11 @@ begin
     raise exception 'FAIL: anon lee reports';
   exception when insufficient_privilege then null;
   end;
+  begin
+    perform 1 from public.business_checks limit 1;
+    raise exception 'FAIL: anon lee business_checks';
+  exception when insufficient_privilege then null;
+  end;
 
   -- Filas no publicadas.
   select count(*) into n from public.businesses where status <> 'published';
@@ -81,9 +91,21 @@ begin
     union all
     select slug from public.search_businesses('Zqxrls Pending Farm', 20)
     union all
+    select slug from public.search_businesses('Zqxrls Closed Farm', 20)
+    union all
     select slug from public.businesses_in_bbox(132.99, -25.01, 133.01, -24.99, false, 2000)
   ) s;
 
+  reset role;
+
+  -- authenticated tampoco escribe señales (las escribe solo el server).
+  set local role authenticated;
+  begin
+    insert into public.business_checks (business_id, source, result, user_id)
+    select id, 'community', 'closed', gen_random_uuid() from public.businesses limit 1;
+    raise exception 'FAIL: authenticated inserta en business_checks';
+  exception when insufficient_privilege then null;
+  end;
   reset role;
 
   if coalesce(array_length(slugs, 1), 0) = 0 then
@@ -94,6 +116,11 @@ begin
   left join public.businesses b on b.slug = u.slug
   where b.status is distinct from 'published';
   if n > 0 then raise exception 'FAIL: las RPC devuelven % negocios no publicados', n; end if;
+  select count(*) into n
+  from unnest(slugs) u(slug)
+  join public.businesses b on b.slug = u.slug
+  where b.open_status in ('likely_closed', 'closed');
+  if n > 0 then raise exception 'FAIL: las RPC devuelven % negocios cerrados', n; end if;
 
   -- La vista de agregados no expone columnas de autor ni de moderación.
   select count(*) into n

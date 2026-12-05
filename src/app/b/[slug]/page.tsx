@@ -9,6 +9,11 @@ import {
   ReviewCard,
   type PublicReview,
 } from "@/components/business/review-card";
+import {
+  ClosedBanner,
+  ConfirmedOpen,
+  StillOpenQuestion,
+} from "@/components/business/open-status";
 import { ShareButton } from "@/components/business/share-button";
 import { Button } from "@/components/ui/button";
 import { PageSpinner } from "@/components/ui/spinner";
@@ -23,7 +28,8 @@ import {
   type FactTile,
   type ReviewStats,
 } from "@/lib/aggregates";
-import { MINIMUM_WAGE } from "@/lib/constants";
+import { getUserId } from "@/lib/auth";
+import { MINIMUM_WAGE, type OpenStatus } from "@/lib/constants";
 import { hourlyRate, placeMeta } from "@/lib/format";
 import { SITE_NAME } from "@/lib/site";
 import { createClient } from "@/lib/supabase/server";
@@ -35,7 +41,9 @@ const getBusiness = cache(async (slug: string) => {
   const supabase = await createClient();
   const { data } = await supabase
     .from("businesses")
-    .select("id, slug, name, address, locality, region, category, source")
+    .select(
+      "id, slug, name, address, locality, region, category, source, open_status, last_verified_at",
+    )
     .eq("slug", slug)
     .maybeSingle();
   return data;
@@ -93,7 +101,8 @@ async function BusinessContent({ params }: { params: Params }) {
   if (!business) notFound();
 
   const supabase = await createClient();
-  const [stats, { data: reviews }] = await Promise.all([
+  const userId = await getUserId();
+  const [stats, { data: reviews }, { data: myVote }] = await Promise.all([
     getStats(business.id),
     supabase
       .from("reviews")
@@ -104,7 +113,17 @@ async function BusinessContent({ params }: { params: Params }) {
       .eq("status", "published")
       .order("created_at", { ascending: false })
       .returns<PublicReview[]>(),
+    userId
+      ? supabase
+          .from("business_checks")
+          .select("result")
+          .eq("business_id", business.id)
+          .eq("user_id", userId)
+          .maybeSingle()
+      : Promise.resolve({ data: null }),
   ]);
+  const openStatus = business.open_status as OpenStatus;
+  const myAnswer = myVote ? (myVote.result === "open" ? "yes" : "no") : null;
 
   const list = reviews ?? [];
   const score = overallScore(stats);
@@ -162,7 +181,13 @@ async function BusinessContent({ params }: { params: Params }) {
         ) : (
           <p className="text-sm text-muted-foreground">No reviews yet</p>
         )}
+        <ConfirmedOpen
+          openStatus={openStatus}
+          lastVerifiedAt={business.last_verified_at}
+        />
       </header>
+
+      <ClosedBanner openStatus={openStatus} />
 
       {stats.reviewCount > 0 && <Facts stats={stats} />}
       {stats.reviewCount > 0 && <Ratings stats={stats} />}
@@ -202,6 +227,13 @@ async function BusinessContent({ params }: { params: Params }) {
           Write a review
         </Link>
       </Button>
+
+      <StillOpenQuestion
+        slug={business.slug}
+        openStatus={openStatus}
+        signedIn={userId !== null}
+        myAnswer={myAnswer}
+      />
 
       {business.source === "fsq" && (
         <p className="text-xs text-muted-foreground">

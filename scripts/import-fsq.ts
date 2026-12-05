@@ -14,8 +14,10 @@
  *
  * Qué hace: lee los POIs de Australia abiertos (sin date_closed) de las
  * categorías útiles, hace upsert por fsq_place_id (solo reescribe las filas
- * que cambiaron; slug y status nunca se tocan) y, en un import completo,
- * borra los negocios fsq que ya no vienen en la release y no tienen reseñas.
+ * que cambiaron; slug, status y open_status nunca se tocan), marca `closed`
+ * los que Foursquare informa cerrados y tienen reseñas (Fase 8.2: la ficha
+ * queda con banner) y, en un import completo, borra los negocios fsq que ya
+ * no vienen abiertos en la release y no tienen reseñas.
  * Usa una tabla temporal: con Supabase, conectar por el pooler en modo
  * session (puerto 5432), no transaction (6543).
  * Al final imprime filas y tamaño de la tabla.
@@ -64,6 +66,7 @@ type PlaceRow = {
   region: string | null;
   postcode: string | null;
   category: string | null;
+  date_refreshed: string | null;
   lng: number;
   lat: number;
 };
@@ -144,7 +147,11 @@ async function latestRelease(token: string | undefined): Promise<string> {
   return last;
 }
 
-async function readPlaces(): Promise<{ rows: PlaceRow[]; source: string }> {
+async function readPlaces(): Promise<{
+  rows: PlaceRow[];
+  closedIds: string[];
+  source: string;
+}> {
   const db = await DuckDBInstance.create(":memory:");
   const duck = await db.connect();
 
@@ -174,38 +181,45 @@ async function readPlaces(): Promise<{ rows: PlaceRow[]; source: string }> {
     WITH au AS (
       SELECT
         fsq_place_id, name, address, locality, region, postcode, latitude, longitude,
-        list_filter(fsq_category_labels, lambda l: ${labelMatch}) AS labels
+        date_refreshed,
+        list_filter(fsq_category_labels, lambda l: ${labelMatch}) AS labels,
+        coalesce(unresolved_flags, []::VARCHAR[]) AS flags,
+        date_closed IS NOT NULL
+          OR list_has_any(coalesce(unresolved_flags, []::VARCHAR[]), ['closed', 'doesnt_exist'])
+          AS is_closed
       FROM read_parquet(${sqlString(source)})
       WHERE country = 'AU'
-        AND date_closed IS NULL
         AND latitude BETWEEN -44.5 AND -9.0
         AND longitude BETWEEN 112.0 AND 154.5
         AND fsq_place_id IS NOT NULL
         AND nullif(trim(name), '') IS NOT NULL
-        AND NOT list_has_any(
-          coalesce(unresolved_flags, []::VARCHAR[]),
-          ['closed', 'delete', 'doesnt_exist', 'duplicate', 'privatevenue']
-        )
     )
     SELECT
       fsq_place_id,
+      is_closed,
       left(trim(name), 200) AS name,
       nullif(trim(address), '') AS address,
       nullif(trim(locality), '') AS locality,
       nullif(trim(region), '') AS region,
       nullif(trim(postcode), '') AS postcode,
       string_split(labels[1], ' > ')[-1] AS category,
+      CAST(TRY_CAST(date_refreshed AS DATE) AS VARCHAR) AS date_refreshed,
       longitude AS lng,
       latitude AS lat
     FROM au
     WHERE len(labels) > 0
+      AND (is_closed OR NOT list_has_any(flags, ['delete', 'duplicate', 'privatevenue']))
   `);
-  const rows = reader.getRowObjectsJS() as unknown as PlaceRow[];
+  const all = reader.getRowObjectsJS() as unknown as (PlaceRow & {
+    is_closed: boolean;
+  })[];
+  const rows = all.filter((r) => !r.is_closed);
+  const closedIds = all.filter((r) => r.is_closed).map((r) => r.fsq_place_id);
   console.log(
-    `Read ${rows.length} places in ${((Date.now() - started) / 1000).toFixed(0)}s`,
+    `Read ${rows.length} open + ${closedIds.length} closed places in ${((Date.now() - started) / 1000).toFixed(0)}s`,
   );
   duck.closeSync();
-  return { rows, source };
+  return { rows, closedIds, source };
 }
 
 async function upsert(pg: Client, rows: PlaceRow[], runAt: Date) {
@@ -215,29 +229,34 @@ async function upsert(pg: Client, rows: PlaceRow[], runAt: Date) {
       `
       insert into public.businesses
         (fsq_place_id, slug, name, address, locality, region, category,
-         location, source, status, refreshed_at)
+         fsq_date_refreshed, location, source, status, refreshed_at)
       select
         t.fsq_place_id, t.slug, t.name, t.address, t.locality, t.region, t.category,
+        t.date_refreshed,
         extensions.st_setsrid(extensions.st_makepoint(t.lng, t.lat), 4326)::extensions.geography,
-        'fsq', 'published', $10
+        'fsq', 'published', $11
       from unnest(
         $1::text[], $2::text[], $3::text[], $4::text[], $5::text[], $6::text[],
-        $7::text[], $8::float8[], $9::float8[]
-      ) as t(fsq_place_id, slug, name, address, locality, region, category, lng, lat)
+        $7::text[], $8::date[], $9::float8[], $10::float8[]
+      ) as t(fsq_place_id, slug, name, address, locality, region, category,
+             date_refreshed, lng, lat)
       on conflict (fsq_place_id) do update set
         name = excluded.name,
         address = excluded.address,
         locality = excluded.locality,
         region = excluded.region,
         category = excluded.category,
+        fsq_date_refreshed = excluded.fsq_date_refreshed,
         location = excluded.location,
         refreshed_at = excluded.refreshed_at
       -- Solo reescribe filas que cambiaron: evita duplicar la tabla cada mes.
       where (businesses.name, businesses.address, businesses.locality,
-             businesses.region, businesses.category, businesses.location::text)
+             businesses.region, businesses.category,
+             businesses.fsq_date_refreshed, businesses.location::text)
         is distinct from
             (excluded.name, excluded.address, excluded.locality,
-             excluded.region, excluded.category, excluded.location::text)
+             excluded.region, excluded.category,
+             excluded.fsq_date_refreshed, excluded.location::text)
       `,
       [
         batch.map((r) => r.fsq_place_id),
@@ -247,6 +266,7 @@ async function upsert(pg: Client, rows: PlaceRow[], runAt: Date) {
         batch.map((r) => r.locality),
         batch.map((r) => normalizeState(r.region, r.postcode)),
         batch.map((r) => r.category),
+        batch.map((r) => r.date_refreshed),
         batch.map((r) => r.lng),
         batch.map((r) => r.lat),
         runAt,
@@ -263,7 +283,41 @@ async function upsert(pg: Client, rows: PlaceRow[], runAt: Date) {
   process.stdout.write("\n");
 }
 
-/** Negocios fsq que ya no vienen (cerrados/borrados) y no tienen reseñas. */
+/**
+ * Cerrados según Foursquare (date_closed o flag closed/doesnt_exist) que
+ * tienen reseñas → `closed` + check `fsq` (la ficha queda con banner; nada se
+ * borra). Una sola vez por negocio: si admin lo reabre, el re-import no lo pisa.
+ * Los cerrados sin reseñas los borra el prune (nunca se mostraban).
+ */
+async function markClosed(pg: Client, closedIds: string[]): Promise<number> {
+  let marked = 0;
+  for (let i = 0; i < closedIds.length; i += BATCH_SIZE) {
+    const res = await pg.query(
+      `
+      with closed as (
+        update public.businesses b
+        set open_status = 'closed', last_verified_at = null
+        from unnest($1::text[]) as t(fsq_place_id)
+        where b.fsq_place_id = t.fsq_place_id
+          and b.open_status <> 'closed'
+          and exists (select 1 from public.reviews r where r.business_id = b.id)
+          and not exists (
+            select 1 from public.business_checks c
+            where c.business_id = b.id and c.source = 'fsq'
+          )
+        returning b.id
+      )
+      insert into public.business_checks (business_id, source, result)
+      select id, 'fsq', 'closed' from closed
+      `,
+      [closedIds.slice(i, i + BATCH_SIZE)],
+    );
+    marked += res.rowCount ?? 0;
+  }
+  return marked;
+}
+
+/** Negocios fsq que ya no vienen abiertos y no tienen reseñas. */
 async function prune(pg: Client): Promise<number> {
   const res = await pg.query(`
     delete from public.businesses b
@@ -279,7 +333,7 @@ async function main() {
   const databaseUrl = env("DATABASE_URL");
   if (!databaseUrl) throw new Error("DATABASE_URL is required");
 
-  const { rows } = await readPlaces();
+  const { rows, closedIds } = await readPlaces();
   if (rows.length === 0) throw new Error("No places matched; aborting");
 
   const pg = new Client({ connectionString: databaseUrl });
@@ -290,6 +344,7 @@ async function main() {
       "create temp table fsq_seen (fsq_place_id text primary key)",
     );
     await upsert(pg, rows, runAt);
+    console.log(`Marked ${await markClosed(pg, closedIds)} reviewed places closed`);
 
     if (env("FSQ_PARQUET")) {
       console.log("Local sample: prune skipped");
