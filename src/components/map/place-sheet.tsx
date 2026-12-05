@@ -1,9 +1,13 @@
 import { X } from "lucide-react";
 import Link from "next/link";
 
+import { RatingBars, ratingRows } from "@/components/business/rating-bars";
 import { Button } from "@/components/ui/button";
+import { formatScore, overallScore } from "@/lib/aggregates";
+import { RATING_LABELS } from "@/lib/constants";
 import { placeMeta } from "@/lib/format";
 
+/** Fila de `businesses_in_bbox` (promedios solo de reseñas `published`). */
 export type MapPlace = {
   slug: string;
   name: string;
@@ -11,6 +15,9 @@ export type MapPlace = {
   locality: string | null;
   region: string | null;
   review_count: number;
+  avg_pay: number | null;
+  avg_conditions: number | null;
+  avg_treatment: number | null;
   lng: number;
   lat: number;
 };
@@ -25,6 +32,18 @@ export function PlaceSheet({
   onAdd: () => void;
 }) {
   const count = Number(place.review_count);
+  const score = overallScore({
+    reviewCount: count,
+    avgPay: place.avg_pay,
+    avgConditions: place.avg_conditions,
+    avgTreatment: place.avg_treatment,
+  });
+  const rows = ratingRows([
+    { label: RATING_LABELS.pay, value: place.avg_pay },
+    { label: RATING_LABELS.conditions, value: place.avg_conditions },
+    { label: RATING_LABELS.treatment, value: place.avg_treatment },
+  ]);
+
   return (
     <section
       aria-label={place.name}
@@ -40,11 +59,6 @@ export function PlaceSheet({
           <p className="text-xs font-medium text-muted-foreground">
             {placeMeta(place)}
           </p>
-          <p className="text-sm text-muted-foreground">
-            {count === 0
-              ? "No reviews yet"
-              : `${count} ${count === 1 ? "review" : "reviews"}`}
-          </p>
         </div>
         <Button
           variant="ghost"
@@ -56,9 +70,27 @@ export function PlaceSheet({
           <X strokeWidth={1.75} className="size-5" />
         </Button>
       </div>
+
+      {score !== null ? (
+        <>
+          <p className="flex items-baseline gap-2">
+            <span className="text-[32px] leading-[38px] font-extrabold">
+              {formatScore(score)}
+              <span className="sr-only"> out of 5</span>
+            </span>
+            <span className="text-sm text-muted-foreground">
+              from {count} {count === 1 ? "review" : "reviews"}
+            </span>
+          </p>
+          <RatingBars rows={rows} />
+        </>
+      ) : (
+        <p className="text-sm text-muted-foreground">No reviews yet</p>
+      )}
+
       <Button asChild size="lg" className="h-12 w-full">
-        <Link href={`/b/${place.slug}`}>
-          {count === 0 ? "See business" : "See reviews"}
+        <Link href={score !== null ? `/b/${place.slug}` : `/b/${place.slug}/review`}>
+          {score !== null ? "See reviews" : "Be the first to review"}
         </Link>
       </Button>
       <Button

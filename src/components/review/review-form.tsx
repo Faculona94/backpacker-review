@@ -25,6 +25,8 @@ import {
   EMPLOYMENT_TYPES,
   JOB_ROLES,
   PAY_TYPES,
+  RATING_HINTS,
+  RATING_LABELS,
   REVIEW_COMMENT_MAX,
   REVIEW_TAGS,
 } from "@/lib/constants";
@@ -109,9 +111,9 @@ const FACTS: {
 ];
 
 const RATINGS = [
-  { name: "rating_pay", label: "Pay" },
-  { name: "rating_conditions", label: "Conditions" },
-  { name: "rating_treatment", label: "Treatment" },
+  { name: "rating_pay", key: "pay" },
+  { name: "rating_conditions", key: "conditions" },
+  { name: "rating_treatment", key: "treatment" },
 ] as const;
 
 const selectClass =
@@ -377,14 +379,15 @@ export function ReviewForm({
         {RATINGS.map((r) => (
           <RatingRow
             key={r.name}
-            label={r.label}
+            label={RATING_LABELS[r.key]}
+            hint={RATING_HINTS[r.key]}
             name={r.name}
             value={values[r.name]}
             onChange={(v) => set(r.name, v)}
           />
         ))}
         <RatingRow
-          label="Accommodation (if provided)"
+          label={`${RATING_LABELS.accommodation} (if provided)`}
           name="rating_accommodation"
           value={values.rating_accommodation}
           onChange={(v) => set("rating_accommodation", v)}
@@ -663,12 +666,15 @@ function FactRow({
 
 function RatingRow({
   label,
+  hint,
   name,
   value,
   onChange,
   clearable = false,
 }: {
   label: string;
+  /** Microcopy junto al label ("Environment — team, management, …"). */
+  hint?: string;
   name: string;
   value: string;
   onChange: (value: string) => void;
@@ -677,10 +683,18 @@ function RatingRow({
   const current = Number(value) || 0;
   return (
     <fieldset className="flex flex-col gap-1.5">
-      <legend className="sr-only">{label}</legend>
-      <div className="flex items-center justify-between">
+      <legend className="sr-only">
+        {hint ? `${label} — ${hint}` : label}
+      </legend>
+      <div className="flex items-center justify-between gap-3">
         <span aria-hidden="true" className="text-sm font-semibold">
           {label}
+          {hint && (
+            <span className="font-normal text-muted-foreground">
+              {" "}
+              — {hint}
+            </span>
+          )}
         </span>
         {clearable && current > 0 && (
           <button
