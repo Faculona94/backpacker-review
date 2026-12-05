@@ -82,17 +82,26 @@ export function PlaceSheet({
               from {count} {count === 1 ? "review" : "reviews"}
             </span>
           </p>
-          <ul className="flex flex-col gap-1.5">
+          <ul className="grid grid-cols-3 gap-2">
             {rows.map((r) => (
               <li
                 key={r.label}
-                className="flex items-center justify-between text-sm"
+                className="flex min-w-0 flex-col items-center gap-0.5 rounded-2xl bg-secondary px-2 py-3"
               >
-                <span className="font-medium">{r.label}</span>
-                <span className="font-bold">
-                  {formatScore(r.value)}
-                  <span aria-hidden="true">/5</span>
+                <span className="flex items-baseline gap-0.5">
+                  <span className="text-xl leading-6 font-extrabold">
+                    {formatScore(r.value)}
+                  </span>
+                  <span
+                    aria-hidden="true"
+                    className="text-xs font-semibold text-muted-foreground"
+                  >
+                    /5
+                  </span>
                   <span className="sr-only"> out of 5</span>
+                </span>
+                <span className="w-full truncate text-center text-xs font-medium text-muted-foreground">
+                  {r.label}
                 </span>
               </li>
             ))}
