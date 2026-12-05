@@ -44,6 +44,12 @@ describe("overallScore", () => {
   it("averages pay, conditions and treatment, ignoring accommodation", () => {
     assert.equal(overallScore(stats({ avgAccommodation: 1 })), 4.3);
   });
+
+  it("works with just the averages the map pin carries", () => {
+    const pin = { reviewCount: 2, avgPay: 3.5, avgConditions: 3.5, avgTreatment: 4 };
+    assert.equal(overallScore(pin), 3.7);
+    assert.equal(overallScore({ ...pin, reviewCount: 0 }), null);
+  });
 });
 
 describe("belowMinimumWage", () => {

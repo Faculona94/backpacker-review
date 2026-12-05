@@ -72,6 +72,24 @@ export const COUNTS_88_DAYS = [
 export type Counts88Days = (typeof COUNTS_88_DAYS)[number]["value"];
 export const COUNTS_88_DAYS_VALUES = values(COUNTS_88_DAYS);
 
+/**
+ * Labels de los ratings (1–5). La clave es el slug de la columna
+ * (`rating_<clave>`, `avg_<clave>`), estable en DB: "treatment" se muestra
+ * como "Environment" sin migrar.
+ */
+export const RATING_LABELS = {
+  pay: "Pay",
+  conditions: "Conditions",
+  treatment: "Environment",
+  accommodation: "Accommodation",
+} as const;
+export type RatingKey = keyof typeof RATING_LABELS;
+
+/** Microcopy del form junto al label. */
+export const RATING_HINTS: Partial<Record<RatingKey, string>> = {
+  treatment: "team, management, how you were treated",
+};
+
 /** Tags curados: lista cerrada, sin texto libre. Describen hechos, no personas. */
 export const REVIEW_TAGS = [
   { value: "paid_on_time", label: "Paid on time" },

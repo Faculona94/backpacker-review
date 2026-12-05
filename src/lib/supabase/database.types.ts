@@ -322,6 +322,9 @@ export type Database = {
           q?: string
         }
         Returns: {
+          avg_conditions: number
+          avg_pay: number
+          avg_treatment: number
           category: string
           lat: number
           lng: number

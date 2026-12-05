@@ -6,8 +6,10 @@ import {
   EMPLOYMENT_TYPE_VALUES,
   JOB_ROLE_VALUES,
   PAY_TYPE_VALUES,
+  RATING_LABELS,
   REVIEW_COMMENT_MAX,
   REVIEW_TAG_VALUES,
+  type RatingKey,
 } from "@/lib/constants";
 
 const emptyToUndefined = (v: unknown) =>
@@ -27,12 +29,14 @@ const optionalInt = (min: number, max: number, message: string) =>
 const yesNo = (message: string) =>
   z.enum(["yes", "no"], { error: message }).transform((v) => v === "yes");
 
-const rating = (label: string) =>
-  z.coerce
+const rating = (key: RatingKey) => {
+  const message = `Rate ${RATING_LABELS[key].toLowerCase()} from 1 to 5.`;
+  return z.coerce
     .number()
     .int()
-    .min(1, `Rate ${label} from 1 to 5.`)
-    .max(5, `Rate ${label} from 1 to 5.`);
+    .min(1, message)
+    .max(5, message);
+};
 
 export const reviewSchema = z
   .object({
@@ -68,7 +72,11 @@ export const reviewSchema = z
     rating_pay: rating("pay"),
     rating_conditions: rating("conditions"),
     rating_treatment: rating("treatment"),
-    rating_accommodation: optionalInt(1, 5, "Rate accommodation from 1 to 5."),
+    rating_accommodation: optionalInt(
+      1,
+      5,
+      `Rate ${RATING_LABELS.accommodation.toLowerCase()} from 1 to 5.`,
+    ),
     tags: z
       .array(z.enum(REVIEW_TAG_VALUES, { error: "Unknown tag." }))
       .transform((tags) => [...new Set(tags)]),

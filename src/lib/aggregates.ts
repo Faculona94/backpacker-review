@@ -62,7 +62,9 @@ export function toStats(row: ReviewStatsRow | null | undefined): ReviewStats {
 }
 
 /** Puntaje general: promedio de pay, conditions y treatment (accommodation es opcional). */
-export function overallScore(s: ReviewStats): number | null {
+export function overallScore(
+  s: Pick<ReviewStats, "reviewCount" | "avgPay" | "avgConditions" | "avgTreatment">,
+): number | null {
   if (s.reviewCount === 0) return null;
   const parts = [s.avgPay, s.avgConditions, s.avgTreatment].filter(
     (v): v is number => v !== null,

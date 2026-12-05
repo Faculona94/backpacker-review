@@ -366,7 +366,16 @@ export default function MapExplorer() {
         map.easeTo({ center: [lng, lat], zoom: nextZoom });
         return;
       }
-      setSelected({ ...(feature.properties as PlaceProps), lng, lat });
+      // GeoJSON puede perder las props null: los promedios vuelven a null.
+      const props = feature.properties as PlaceProps;
+      setSelected({
+        ...props,
+        avg_pay: props.avg_pay ?? null,
+        avg_conditions: props.avg_conditions ?? null,
+        avg_treatment: props.avg_treatment ?? null,
+        lng,
+        lat,
+      });
     });
 
     map.on("mouseenter", "places", () => {

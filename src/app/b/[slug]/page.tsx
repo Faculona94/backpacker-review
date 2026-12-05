@@ -14,6 +14,7 @@ import {
   ConfirmedOpen,
   StillOpenQuestion,
 } from "@/components/business/open-status";
+import { RatingBars, ratingRows } from "@/components/business/rating-bars";
 import { ShareButton } from "@/components/business/share-button";
 import { Button } from "@/components/ui/button";
 import { PageSpinner } from "@/components/ui/spinner";
@@ -29,7 +30,11 @@ import {
   type ReviewStats,
 } from "@/lib/aggregates";
 import { getUserId } from "@/lib/auth";
-import { MINIMUM_WAGE, type OpenStatus } from "@/lib/constants";
+import {
+  MINIMUM_WAGE,
+  RATING_LABELS,
+  type OpenStatus,
+} from "@/lib/constants";
 import { hourlyRate, placeMeta } from "@/lib/format";
 import { SITE_NAME } from "@/lib/site";
 import { createClient } from "@/lib/supabase/server";
@@ -308,46 +313,19 @@ function FactTileCard({ tile }: { tile: FactTile }) {
 }
 
 function Ratings({ stats }: { stats: ReviewStats }) {
-  const rows = [
-    { label: "Pay", value: stats.avgPay },
-    { label: "Conditions", value: stats.avgConditions },
-    { label: "Treatment", value: stats.avgTreatment },
-    { label: "Accommodation", value: stats.avgAccommodation },
-  ].filter((r): r is { label: string; value: number } => r.value !== null);
+  const rows = ratingRows([
+    { label: RATING_LABELS.pay, value: stats.avgPay },
+    { label: RATING_LABELS.conditions, value: stats.avgConditions },
+    { label: RATING_LABELS.treatment, value: stats.avgTreatment },
+    { label: RATING_LABELS.accommodation, value: stats.avgAccommodation },
+  ]);
 
   return (
     <section aria-labelledby="ratings-heading" className="flex flex-col gap-3">
       <h2 id="ratings-heading" className="text-lg leading-6 font-bold">
         Ratings
       </h2>
-      <ul className="flex flex-col gap-3">
-        {rows.map((r) => (
-          <li key={r.label} className="flex items-center gap-3">
-            <span className="w-[120px] text-sm font-medium">{r.label}</span>
-            <span
-              role="img"
-              aria-label={`${formatScore(r.value)} out of 5`}
-              className="grid flex-1 grid-cols-5 gap-1"
-            >
-              {[1, 2, 3, 4, 5].map((i) => (
-                <span
-                  key={i}
-                  className={cn(
-                    "h-2 rounded-full",
-                    i <= Math.round(r.value) ? "bg-primary" : "bg-border",
-                  )}
-                />
-              ))}
-            </span>
-            <span
-              aria-hidden="true"
-              className="w-7 text-right text-sm font-bold"
-            >
-              {formatScore(r.value)}
-            </span>
-          </li>
-        ))}
-      </ul>
+      <RatingBars rows={rows} />
     </section>
   );
 }
