@@ -2,7 +2,7 @@
 
 # Privacy policy
 
-_Last updated: 3 December 2026_
+_Last updated: 10 December 2026_
 
 BackpackerReview is built to let you share facts about a workplace **without being identified**. This policy explains what we collect and why.
 
@@ -11,10 +11,10 @@ BackpackerReview is built to let you share facts about a workplace **without bei
 - **Account details:** your email address, and your name and profile picture if you log in with Google. We use these only to log you in. They are never shown on the site.
 - **Your reviews and reports:** the answers and comments you submit, the business they're about, and when you submitted them. Reviews are shown publicly **without** your name, email or account. If you mark yourself as a current employee, no dates are shown.
 - **Technical data:** basic information your browser sends (such as IP address and browser type), used to keep the site secure and working, including anti-spam checks.
-- **Usage statistics:** anonymous events such as searches, business pages viewed and reviews started or submitted, so we can see what's useful. They are not linked to your account, and we don't record your screen or what you type in reviews.
+- **Usage statistics:** anonymous events such as searches, business pages viewed, reviews started or submitted and clicks on partner links, so we can see what's useful. They are not linked to your account, and we don't record your screen or what you type in reviews.
 - **Error reports:** when something breaks, technical details of the error so we can fix it.
 
-We don't sell your data, we don't show ads, and we don't use advertising trackers.
+We don't sell your data, we don't show ads, and we don't use advertising trackers. Some links on the [resources page](/resources) are affiliate links: we don't send the partner anything about you, though the partner's own site may record that you came from us. See [how we make money](/how-we-make-money).
 
 ## Why we use it
 

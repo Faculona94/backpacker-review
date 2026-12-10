@@ -5,7 +5,7 @@ import Link from "next/link";
 import Markdown, { type Components } from "react-markdown";
 
 /** Texto legal versionado en docs/legal/*.md (se lee al prerender). */
-type LegalFile = "terms" | "privacy";
+type LegalFile = "terms" | "privacy" | "how-we-make-money";
 
 async function loadLegal(file: LegalFile): Promise<string> {
   "use cache";
