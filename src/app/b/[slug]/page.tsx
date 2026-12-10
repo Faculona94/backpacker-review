@@ -16,6 +16,7 @@ import {
 } from "@/components/business/open-status";
 import { RatingBars, ratingRows } from "@/components/business/rating-bars";
 import { ShareButton } from "@/components/business/share-button";
+import { PartnerCard } from "@/components/partners/partner-card";
 import { Button } from "@/components/ui/button";
 import { PageSpinner } from "@/components/ui/spinner";
 import {
@@ -38,6 +39,7 @@ import {
   type OpenStatus,
 } from "@/lib/constants";
 import { hourlyRate, placeMeta } from "@/lib/format";
+import { contextualPartners, type VisiblePartner } from "@/lib/partners";
 import { SITE_NAME } from "@/lib/site";
 import { createClient } from "@/lib/supabase/server";
 import { cn } from "@/lib/utils";
@@ -135,6 +137,11 @@ async function BusinessContent({ params }: { params: Params }) {
   const list = reviews ?? [];
   const score = overallScore(stats);
   const summary = statsSummary(stats);
+  const partners = contextualPartners({
+    category: business.category,
+    roles: list.map((r) => r.role),
+    counts88: list.map((r) => r.counts_88_days),
+  });
 
   return (
     <article className="flex flex-col gap-6">
@@ -236,6 +243,8 @@ async function BusinessContent({ params }: { params: Params }) {
         </Link>
       </Button>
 
+      <UsefulLinks partners={partners} />
+
       <StillOpenQuestion
         slug={business.slug}
         openStatus={openStatus}
@@ -329,6 +338,38 @@ function Ratings({ stats }: { stats: ReviewStats }) {
         Ratings
       </h2>
       <RatingBars rows={rows} />
+    </section>
+  );
+}
+
+/** Único bloque de links contextuales (oficiales o afiliados), bajo las reseñas. */
+function UsefulLinks({ partners }: { partners: VisiblePartner[] }) {
+  if (partners.length === 0) return null;
+  return (
+    <section aria-labelledby="useful-heading" className="flex flex-col gap-3">
+      <div className="flex flex-col gap-0.5">
+        <h2 id="useful-heading" className="text-lg leading-6 font-bold">
+          Useful for this job
+        </h2>
+        {partners.some((p) => p.affiliate) && (
+          <p className="text-xs text-muted-foreground">
+            Affiliate links never affect reviews.{" "}
+            <Link
+              href="/how-we-make-money"
+              className="font-semibold text-brand-strong underline-offset-4 hover:underline"
+            >
+              How we make money
+            </Link>
+          </p>
+        )}
+      </div>
+      <ul className="flex flex-col gap-3">
+        {partners.map((partner) => (
+          <li key={partner.id}>
+            <PartnerCard partner={partner} placement="business" />
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }
