@@ -56,6 +56,45 @@ export async function moderateReview(
   if (review.businesses) revalidatePath(`/b/${review.businesses.slug}`);
 }
 
+/** Igual que moderateReview, para avisos de /services. */
+export async function moderateListing(
+  listingId: string,
+  decision: "publish" | "remove",
+): Promise<void> {
+  await requireAdmin();
+  const lid = id.parse(listingId);
+  const d = reviewDecision.parse(decision);
+  const admin = createAdminClient();
+
+  const { data: listing } = await admin
+    .from("listings")
+    .select("moderation_reason")
+    .eq("id", lid)
+    .maybeSingle();
+  if (!listing) return;
+
+  const { error } = await admin
+    .from("listings")
+    .update({
+      status: d === "publish" ? "published" : "removed",
+      moderation_reason: appendReason(listing.moderation_reason, `admin:${d}`),
+    })
+    .eq("id", lid);
+  if (error) throw new Error("Couldn't update the listing.");
+
+  await admin
+    .from("reports")
+    .update({
+      status: d === "publish" ? "dismissed" : "resolved",
+      resolved_at: new Date().toISOString(),
+    })
+    .eq("listing_id", lid)
+    .eq("status", "open");
+
+  revalidatePath("/admin");
+  revalidatePath("/services");
+}
+
 export async function moderateBusiness(
   businessId: string,
   decision: "publish" | "reject",

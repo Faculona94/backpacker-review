@@ -1,7 +1,13 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { REVIEW_TAG_KINDS, REVIEW_TAG_VALUES, REVIEW_TAGS } from "./constants";
+import {
+  LISTING_CATEGORY_VALUES,
+  LISTING_REPORT_REASON_VALUES,
+  REVIEW_TAG_KINDS,
+  REVIEW_TAG_VALUES,
+  REVIEW_TAGS,
+} from "./constants";
 
 const slugsOf = (kind: string) =>
   REVIEW_TAGS.filter((t) => t.kind === kind)
@@ -60,5 +66,14 @@ describe("REVIEW_TAGS classification", () => {
         "short_notice_shifts",
       ].sort(),
     );
+  });
+});
+
+describe("LISTING_CATEGORIES", () => {
+  it("has unique slugs that fit the DB check", () => {
+    for (const list of [LISTING_CATEGORY_VALUES, LISTING_REPORT_REASON_VALUES]) {
+      assert.equal(new Set(list).size, list.length);
+      for (const slug of list) assert.match(slug, /^[a-z_]+$/);
+    }
   });
 });

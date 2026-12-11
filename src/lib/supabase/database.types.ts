@@ -114,6 +114,68 @@ export type Database = {
         }
         Relationships: []
       }
+      listings: {
+        Row: {
+          category: string
+          contact: string
+          created_at: string
+          description: string
+          expires_at: string
+          id: string
+          lat: number
+          lng: number
+          locality: string | null
+          moderation_reason: string | null
+          owner_id: string
+          region: string
+          status: string
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          category: string
+          contact: string
+          created_at?: string
+          description: string
+          expires_at?: string
+          id?: string
+          lat: number
+          lng: number
+          locality?: string | null
+          moderation_reason?: string | null
+          owner_id: string
+          region: string
+          status?: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          category?: string
+          contact?: string
+          created_at?: string
+          description?: string
+          expires_at?: string
+          id?: string
+          lat?: number
+          lng?: number
+          locality?: string | null
+          moderation_reason?: string | null
+          owner_id?: string
+          region?: string
+          status?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "listings_owner_id_fkey"
+            columns: ["owner_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           created_at: string
@@ -137,33 +199,43 @@ export type Database = {
           created_at: string
           details: string | null
           id: string
+          listing_id: string | null
           reason: string
           reporter_id: string | null
           resolved_at: string | null
-          review_id: string
+          review_id: string | null
           status: string
         }
         Insert: {
           created_at?: string
           details?: string | null
           id?: string
+          listing_id?: string | null
           reason: string
           reporter_id?: string | null
           resolved_at?: string | null
-          review_id: string
+          review_id?: string | null
           status?: string
         }
         Update: {
           created_at?: string
           details?: string | null
           id?: string
+          listing_id?: string | null
           reason?: string
           reporter_id?: string | null
           resolved_at?: string | null
-          review_id?: string
+          review_id?: string | null
           status?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "reports_listing_id_fkey"
+            columns: ["listing_id"]
+            isOneToOne: false
+            referencedRelation: "listings"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "reports_reporter_id_fkey"
             columns: ["reporter_id"]

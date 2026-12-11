@@ -2,14 +2,11 @@
 
 import "maplibre-gl/dist/maplibre-gl.css";
 
-import { Check, Crosshair, Plus, Search, X } from "lucide-react";
+import { Check, Plus, Search, X } from "lucide-react";
 import {
   type GeoJSONSource,
-  GeolocateControl,
-  Map as MapLibreMap,
+  type Map as MapLibreMap,
   type MapMouseEvent,
-  NavigationControl,
-  setWorkerUrl,
 } from "maplibre-gl";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -19,16 +16,17 @@ import { AU_BOUNDS } from "@/lib/constants";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 
+import {
+  COLOR,
+  createBaseMap,
+  nearestFeature,
+  pointerOn,
+  toFeatures,
+} from "./base-map";
+import { LocationPicker } from "./location-picker";
 import { PlaceSheet, type MapPlace } from "./place-sheet";
 import { SearchResultsSheet, type SearchState } from "./search-results-sheet";
 
-// MapLibre resolves its worker at runtime, which the bundler can't see:
-// point it at the worker emitted as a static asset.
-setWorkerUrl(
-  new URL("maplibre-gl/dist/maplibre-gl-worker.mjs", import.meta.url).href,
-);
-
-const STYLE_URL = "https://tiles.openfreemap.org/styles/liberty";
 const SOURCE = "places";
 /** "Find in this area": coincidencias por nombre, destacadas sobre el resto. */
 const HITS_SOURCE = "search-hits";
@@ -42,33 +40,11 @@ const ALL_PLACES_ZOOM = 9;
 const ADD_MIN_ZOOM = 14;
 const MAX_RESULTS = 2000;
 const DEBOUNCE_MS = 250;
-const TAP_TOLERANCE_PX = 12;
-
-// Tokens from docs/design/theme.css (MapLibre paint can't read CSS vars).
-const COLOR = {
-  primary: "#B4501A",
-  ink: "#1F1B16",
-  muted: "#6B6259",
-  card: "#FFFFFF",
-  border: "#E3DBCF",
-} as const;
 
 type LoadState = "idle" | "loading" | "done" | "error";
 type Notice = "low-zoom" | "truncated" | null;
 
 type PlaceProps = Omit<MapPlace, "lng" | "lat">;
-type BboxRow = PlaceProps & { lng: number; lat: number };
-
-function toFeatures(rows: BboxRow[]): GeoJSON.FeatureCollection {
-  return {
-    type: "FeatureCollection",
-    features: rows.map(({ lng, lat, ...props }) => ({
-      type: "Feature",
-      geometry: { type: "Point", coordinates: [lng, lat] },
-      properties: props,
-    })),
-  };
-}
 
 export default function MapExplorer() {
   const router = useRouter();
@@ -95,30 +71,8 @@ export default function MapExplorer() {
   useEffect(() => {
     if (!container.current) return;
     const supabase = createClient();
-    const map = new MapLibreMap({
-      container: container.current,
-      style: STYLE_URL,
-      // Keeps zoom/center in the URL (#zoom/lat/lng): shareable and survives back.
-      hash: true,
-      bounds: [
-        [AU_BOUNDS.minLng, AU_BOUNDS.minLat],
-        [AU_BOUNDS.maxLng, AU_BOUNDS.maxLat],
-      ],
-      maxBounds: [
-        [AU_BOUNDS.minLng - 20, AU_BOUNDS.minLat - 10],
-        [AU_BOUNDS.maxLng + 20, AU_BOUNDS.maxLat + 10],
-      ],
-      attributionControl: {
-        compact: true,
-        customAttribution: "Places © Foursquare (Apache 2.0)",
-      },
-    });
+    const map = createBaseMap(container.current, { hash: true });
     mapRef.current = map;
-    map.addControl(new NavigationControl({ showCompass: false }), "top-right");
-    map.addControl(
-      new GeolocateControl({ positionOptions: { enableHighAccuracy: true } }),
-      "top-right",
-    );
 
     let controller: AbortController | null = null;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -336,23 +290,11 @@ export default function MapExplorer() {
     });
 
     map.on("click", async (e: MapMouseEvent) => {
-      const { x, y } = e.point;
-      const box: [[number, number], [number, number]] = [
-        [x - TAP_TOLERANCE_PX, y - TAP_TOLERANCE_PX],
-        [x + TAP_TOLERANCE_PX, y + TAP_TOLERANCE_PX],
-      ];
-      // Nearest feature to the tap, not just the first one in the box.
-      const distance = (f: { geometry: { type: string } }) => {
-        if (f.geometry.type !== "Point") return Infinity;
-        const [lng, lat] = (f.geometry as GeoJSON.Point).coordinates;
-        const p = map.project([lng, lat]);
-        return Math.hypot(p.x - x, p.y - y);
-      };
-      const [feature] = map
-        .queryRenderedFeatures(box, {
-          layers: ["search-hits", "places", "clusters"],
-        })
-        .sort((a, b) => distance(a) - distance(b));
+      const feature = nearestFeature(map, e.point, [
+        "search-hits",
+        "places",
+        "clusters",
+      ]);
       if (!feature || feature.geometry.type !== "Point") {
         setSelected(null);
         return;
@@ -378,24 +320,7 @@ export default function MapExplorer() {
       });
     });
 
-    map.on("mouseenter", "places", () => {
-      map.getCanvas().style.cursor = "pointer";
-    });
-    map.on("mouseleave", "places", () => {
-      map.getCanvas().style.cursor = "";
-    });
-    map.on("mouseenter", "search-hits", () => {
-      map.getCanvas().style.cursor = "pointer";
-    });
-    map.on("mouseleave", "search-hits", () => {
-      map.getCanvas().style.cursor = "";
-    });
-    map.on("mouseenter", "clusters", () => {
-      map.getCanvas().style.cursor = "pointer";
-    });
-    map.on("mouseleave", "clusters", () => {
-      map.getCanvas().style.cursor = "";
-    });
+    pointerOn(map, ["places", "search-hits", "clusters"]);
 
     return () => {
       clearTimeout(timer);
@@ -522,39 +447,14 @@ export default function MapExplorer() {
       </div>
 
       {adding && (
-        <>
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-primary"
-          >
-            <Crosshair strokeWidth={2} className="size-10 drop-shadow" />
-          </div>
-          <div className="absolute inset-x-0 bottom-0 flex flex-col gap-3 rounded-t-2xl bg-card p-4 pb-5 shadow-[0_-4px_16px_rgba(31,27,22,0.08)]">
-            <div className="flex flex-col gap-1">
-              <h2 className="text-lg leading-6 font-bold">Add a business</h2>
-              <p className="text-sm text-muted-foreground">
-                {closeEnough
-                  ? "Move the map so the crosshair is on the workplace."
-                  : "Zoom in closer so the crosshair sits on the workplace."}
-              </p>
-            </div>
-            <Button
-              size="lg"
-              className="h-12 w-full"
-              disabled={!closeEnough}
-              onClick={confirmLocation}
-            >
-              Use this location
-            </Button>
-            <Button
-              variant="ghost"
-              className="self-center"
-              onClick={() => setAdding(false)}
-            >
-              Cancel
-            </Button>
-          </div>
-        </>
+        <LocationPicker
+          title="Add a business"
+          hint="Move the map so the crosshair is on the workplace."
+          zoomHint="Zoom in closer so the crosshair sits on the workplace."
+          closeEnough={closeEnough}
+          onConfirm={confirmLocation}
+          onCancel={() => setAdding(false)}
+        />
       )}
 
       {!adding && selected && (
