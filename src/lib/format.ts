@@ -45,3 +45,9 @@ export function monthYear(month: number, year: number): string {
 export function hourlyRate(rate: number): string {
   return `$${Number.isInteger(rate) ? rate : rate.toFixed(2)}/h`;
 }
+
+/** "3 Dec" (fecha corta, día primero como en Australia). */
+export function dayMonth(iso: string): string {
+  const d = new Date(iso);
+  return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()] ?? ""}`;
+}

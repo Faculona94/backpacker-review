@@ -277,3 +277,124 @@ export const PLAUSIBLE_HOURLY_RATE = { min: 5, max: 80 } as const;
 export const NEW_ACCOUNT_HOURS = 24;
 /** Más de esta cantidad de reseñas del mismo negocio en 24 h → `held`. */
 export const BUSINESS_REVIEWS_24H_MAX = 3;
+
+// --- Backpacker services (Fase 10) -----------------------------------------
+
+/** Rubros permitidos (lista cerrada). En DB se guarda el slug. */
+export const LISTING_CATEGORIES = [
+  { value: "vehicle_sale", label: "Cars & vans for sale" },
+  { value: "gear_sale", label: "Gear for sale" },
+  { value: "room_share", label: "Rooms & house share" },
+  { value: "moving_storage", label: "Moving & storage" },
+  { value: "cleaning_odd_jobs", label: "Cleaning & odd jobs" },
+  { value: "repairs", label: "Repairs (bikes, phones, vans)" },
+  { value: "lessons", label: "Lessons & tutoring" },
+  { value: "photo_creative", label: "Photography & creative" },
+  { value: "other", label: "Other" },
+] as const satisfies readonly Option<string>[];
+export type ListingCategory = (typeof LISTING_CATEGORIES)[number]["value"];
+export const LISTING_CATEGORY_VALUES = values(LISTING_CATEGORIES);
+
+/** Rubros prohibidos: se muestran en el form y en /terms. */
+export const LISTING_PROHIBITED = [
+  "Alcohol, tobacco or vapes",
+  "Passenger transport or lifts",
+  "Health, medical or massage",
+  "Weapons",
+  "Drugs",
+  "Visa or migration advice",
+  "Financial or tax advice",
+  "Jobs and recruitment",
+  "Adult services",
+  "Gambling",
+] as const;
+
+/**
+ * Palabras de rubros prohibidos: un aviso que las contenga queda `held` para
+ * revisión. Mismo formato que MODERATION_BLOCKED_TERMS ("*" = prefijo).
+ */
+export const LISTING_PROHIBITED_TERMS = [
+  // Alcohol / tabaco
+  "alcohol*",
+  "beer*",
+  "wine*",
+  "liquor",
+  "vodka",
+  "goon",
+  "booze",
+  "cigarette*",
+  "tobacco",
+  "vape*",
+  "vaping",
+  // Transporte de pasajeros
+  "lift",
+  "lifts",
+  "rideshare*",
+  "ride share*",
+  "carpool*",
+  "car pool*",
+  "taxi*",
+  "uber",
+  "airport transfer*",
+  // Salud
+  "massage*",
+  "medical",
+  "medicine*",
+  "physio*",
+  "prescription*",
+  // Armas / drogas
+  "gun",
+  "guns",
+  "firearm*",
+  "weapon*",
+  "ammo",
+  "drug*",
+  "weed",
+  "cannabis",
+  "marijuana",
+  // Visa / finanzas
+  "visa advice",
+  "visa agent*",
+  "migration agent*",
+  "sponsorship",
+  "tax agent*",
+  "tax advice",
+  "financial advice",
+  // Empleo (job board fuera de alcance)
+  "job offer*",
+  "now hiring",
+  "we're hiring",
+  "we are hiring",
+  "recruit*",
+  // Adultos / apuestas
+  "escort*",
+  "adult",
+  "sex*",
+  "gambling",
+  "gamble*",
+  "betting",
+  "casino*",
+] as const;
+
+export const LISTING_TITLE_MAX = 80;
+export const LISTING_DESCRIPTION_MAX = 1000;
+export const LISTING_CONTACT_MAX = 120;
+/** Un aviso vence solo a los N días (`expires_at`); se puede renovar. */
+export const LISTING_DURATION_DAYS = 30;
+/** "Renew" se habilita en los últimos N días o ya vencido. */
+export const LISTING_RENEW_WINDOW_DAYS = 7;
+/** Avisos vigentes (no removidos ni vencidos) por usuario. */
+export const LISTINGS_ACTIVE_MAX = 3;
+/** Zoom mínimo para fijar el pin de un aviso (pueblo o barrio, no la casa). */
+export const LISTING_PIN_MIN_ZOOM = 11;
+
+export const LISTING_REPORT_REASONS = [
+  { value: "prohibited", label: "Not allowed on the site (see the list)" },
+  { value: "misleading", label: "Misleading or fake" },
+  { value: "offensive", label: "Offensive or abusive language" },
+  { value: "personal_information", label: "Identifies or names a person" },
+  { value: "spam", label: "Spam" },
+  { value: "other", label: "Other" },
+] as const satisfies readonly Option<string>[];
+export type ListingReportReason = (typeof LISTING_REPORT_REASONS)[number]["value"];
+export const LISTING_REPORT_REASON_VALUES = values(LISTING_REPORT_REASONS);
