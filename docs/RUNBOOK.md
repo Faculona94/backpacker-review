@@ -178,14 +178,14 @@ Objetivo: que los chips de la home lleven a un mapa útil y que el mapa nunca se
 
 - **Query params** que lee `MapExplorer`:
   - `?group=farm|hospitality|hostel`: agrupa las categorías FSQ (`businesses.category` es texto libre de FSQ) con un mapa de keywords en `constants.ts` (`CATEGORY_GROUPS`), y filtra los pines del lado del cliente sobre lo que devuelve `businesses_in_bbox`.
-  - `?counts88=1`: solo negocios con al menos una reseña `counts_88_days = 'yes'`. Necesita que el RPC devuelva `counts_88_yes`: **crear una migración nueva** que redefina `businesses_in_bbox` (nunca editar la ya aplicada) y regenerar los tipos.
+  - `?counts88=1`: solo negocios con al menos una reseña `published` con `counts_88_days = 'yes'` (se resuelve en el cliente con una query a `reviews`; sin migración).
   - `?reviewed=1`: activa el toggle "Only with reviews".
   - `?near=1`: dispara la geolocalización al cargar (el botón ya existe).
   - Los filtros activos se ven como chips arriba del mapa, junto a "Only with reviews", y se pueden quitar.
 - **Sin estado vacío:** a zoom bajo, si no hay pines con reseñas en la vista, se muestra el aviso "No reports here yet. Worked nearby?" con link a `/review/new`.
 - **Desktop:** `/map` a ancho completo (fuera del `max-w-3xl`), alto `calc(100dvh - header)`.
 - **Preview del mapa en la home desktop:** reemplazar el placeholder de 8.6 por una imagen estática o un mini MapLibre no interactivo con los pines con reseñas, más la tarjeta "Explore workplaces near you → Open map".
-- **Listo cuando:** cada chip de la home abre el mapa con el filtro correcto aplicado y visible, la migración pasa `get_advisors` sin errores y desktop usa todo el ancho.
+- **Listo cuando:** cada chip de la home abre el mapa con el filtro correcto aplicado y visible, y desktop usa todo el ancho.
 
 ## Fase 9 — Afiliados en /resources
 - `src/lib/partners.ts`: lista tipada de partners `{id, section, title, description, url, affiliate: boolean}`. URLs reales las completa el dueño; placeholder → la card no se muestra.

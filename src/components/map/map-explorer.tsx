@@ -8,11 +8,18 @@ import {
   type Map as MapLibreMap,
   type MapMouseEvent,
 } from "maplibre-gl";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { AU_BOUNDS } from "@/lib/constants";
+import {
+  groupLabel,
+  matchesGroup,
+  parseMapFilters,
+  type MapFilters,
+} from "@/lib/map-filters";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 
@@ -42,7 +49,14 @@ const MAX_RESULTS = 2000;
 const DEBOUNCE_MS = 250;
 
 type LoadState = "idle" | "loading" | "done" | "error";
-type Notice = "low-zoom" | "truncated" | null;
+type Notice = "low-zoom" | "truncated" | "no-reports" | null;
+
+const NO_FILTERS: MapFilters = {
+  group: null,
+  counts88: false,
+  reviewed: false,
+  near: false,
+};
 
 type PlaceProps = Omit<MapPlace, "lng" | "lat">;
 
@@ -67,11 +81,39 @@ export default function MapExplorer() {
   const searchRef = useRef<() => void>(() => {});
   const searching = query.trim().length >= MIN_QUERY_CHARS;
   const [ready, setReady] = useState(false);
+  // Filtros de la URL (chips de la home). Ref para que `load` lea el actual.
+  const [filters, setFilters] = useState<MapFilters>(NO_FILTERS);
+  const filtersRef = useRef<MapFilters>(NO_FILTERS);
 
   useEffect(() => {
     if (!container.current) return;
     const supabase = createClient();
-    const map = createBaseMap(container.current, { hash: true });
+    const initial = parseMapFilters(new URLSearchParams(window.location.search));
+    filtersRef.current = initial;
+    onlyReviewsRef.current = initial.reviewed;
+    // Sincroniza la UI con la URL una sola vez, al montar.
+    setFilters(initial);
+    setOnlyReviews(initial.reviewed);
+    const map = createBaseMap(container.current, {
+      hash: true,
+      locate: initial.near,
+    });
+
+    // Negocios con alguna reseña published que cuenta para los 88 días.
+    let counts88: Promise<Set<string>> | null = null;
+    const counts88Slugs = () =>
+      (counts88 ??= (async () => {
+        const { data } = await supabase
+          .from("reviews")
+          .select("businesses!inner(slug)")
+          .eq("status", "published")
+          .eq("counts_88_days", "yes")
+          .limit(5000)
+          .returns<{ businesses: { slug: string } | null }[]>();
+        return new Set(
+          (data ?? []).flatMap((r) => (r.businesses ? [r.businesses.slug] : [])),
+        );
+      })());
     mapRef.current = map;
 
     let controller: AbortController | null = null;
@@ -132,7 +174,9 @@ export default function MapExplorer() {
         const current = new AbortController();
         controller = current;
         const lowZoom = map.getZoom() < ALL_PLACES_ZOOM;
-        const onlyReviewed = lowZoom || onlyReviewsRef.current;
+        const f = filtersRef.current;
+        // "Counts for 88 days" implica reseñas: alcanza con las reseñadas.
+        const onlyReviewed = lowZoom || onlyReviewsRef.current || f.counts88;
         setLoadState("loading");
         const { data, error } = await supabase
           .rpc("businesses_in_bbox", {
@@ -146,15 +190,25 @@ export default function MapExplorer() {
           setLoadState("error");
           return;
         }
-        map.getSource<GeoJSONSource>(SOURCE)?.setData(toFeatures(data));
+        const slugs88 = f.counts88 ? await counts88Slugs() : null;
+        if (current.signal.aborted) return;
+        const places = data.filter(
+          (p) =>
+            (!f.group || matchesGroup(p.category, f.group)) &&
+            (!slugs88 || slugs88.has(p.slug)),
+        );
+        map.getSource<GeoJSONSource>(SOURCE)?.setData(toFeatures(places));
+        const reviewed = places.some((p) => p.review_count > 0);
         setNotice(
-          onlyReviewsRef.current
-            ? null
-            : lowZoom
-              ? "low-zoom"
-              : data.length >= MAX_RESULTS
-                ? "truncated"
-                : null,
+          !reviewed
+            ? "no-reports"
+            : onlyReviewsRef.current || f.counts88
+              ? null
+              : lowZoom
+                ? "low-zoom"
+                : data.length >= MAX_RESULTS
+                  ? "truncated"
+                  : null,
         );
         setLoadState("done");
       }, DEBOUNCE_MS);
@@ -383,6 +437,24 @@ export default function MapExplorer() {
 
   const closeEnough = zoom >= ADD_MIN_ZOOM;
 
+  /** Quita un filtro de la URL (conserva el #zoom/lat/lng) y recarga. */
+  const removeFilter = (e: React.MouseEvent<HTMLButtonElement>) => {
+    const key = e.currentTarget.dataset.filter;
+    if (key !== "group" && key !== "counts88") return;
+    const next = { ...filters, [key]: key === "group" ? null : false };
+    filtersRef.current = next;
+    setFilters(next);
+    const url = new URL(window.location.href);
+    url.searchParams.delete(key);
+    window.history.replaceState(window.history.state, "", url);
+    loadRef.current();
+  };
+
+  const activeFilters = [
+    filters.group && { key: "group" as const, label: groupLabel(filters.group) },
+    filters.counts88 && { key: "counts88" as const, label: "Counts for 88 days" },
+  ].filter((f) => f !== null && f !== false);
+
   return (
     <div className="relative h-full w-full">
       <div ref={container} className="h-full w-full" />
@@ -439,6 +511,20 @@ export default function MapExplorer() {
             Only with reviews
           </button>
         )}
+        {!adding &&
+          activeFilters.map((f) => (
+            <button
+              key={f.key}
+              type="button"
+              data-filter={f.key}
+              onClick={removeFilter}
+              aria-label={`Remove filter: ${f.label}`}
+              className="pointer-events-auto inline-flex h-9 items-center gap-1.5 rounded-full bg-foreground px-4 text-xs font-semibold text-background shadow-[0_1px_2px_rgba(31,27,22,0.06),0_4px_16px_rgba(31,27,22,0.06)] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+            >
+              {f.label}
+              <X strokeWidth={2.5} className="size-3.5" aria-hidden="true" />
+            </button>
+          ))}
         <StatusPill
           loadState={loadState}
           notice={searching ? null : notice}
@@ -501,6 +587,22 @@ function StatusPill({
   adding: boolean;
 }) {
   if (adding) return null;
+  if (loadState === "done" && notice === "no-reports") {
+    return (
+      <p
+        role="status"
+        className="pointer-events-auto rounded-full bg-card px-4 py-2 text-xs font-semibold text-foreground shadow-[0_1px_2px_rgba(31,27,22,0.06),0_4px_16px_rgba(31,27,22,0.06)]"
+      >
+        No reports here yet.{" "}
+        <Link
+          href="/review/new"
+          className="text-brand-strong underline-offset-4 hover:underline"
+        >
+          Worked nearby?
+        </Link>
+      </p>
+    );
+  }
   const text =
     loadState === "error"
       ? "Couldn't load places. Try moving the map."

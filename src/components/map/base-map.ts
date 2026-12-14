@@ -35,7 +35,7 @@ export const PANEL_SHADOW =
 /** Mapa de Australia con estilo OpenFreeMap, controles y atribución. */
 export function createBaseMap(
   container: HTMLElement,
-  { hash = false }: { hash?: boolean } = {},
+  { hash = false, locate = false }: { hash?: boolean; locate?: boolean } = {},
 ): MapLibreMap {
   const map = new MapLibreMap({
     container,
@@ -57,10 +57,12 @@ export function createBaseMap(
     },
   });
   map.addControl(new NavigationControl({ showCompass: false }), "top-right");
-  map.addControl(
-    new GeolocateControl({ positionOptions: { enableHighAccuracy: true } }),
-    "top-right",
-  );
+  const geolocate = new GeolocateControl({
+    positionOptions: { enableHighAccuracy: true },
+  });
+  map.addControl(geolocate, "top-right");
+  // "Near me" desde la home: pide la ubicación apenas carga el mapa.
+  if (locate) map.once("load", () => geolocate.trigger());
   return map;
 }
 

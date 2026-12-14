@@ -41,7 +41,7 @@ export default function RootLayout({
 }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en" className={`${jakarta.variable} h-full antialiased`}>
-      <body className="flex min-h-full flex-col max-sm:pb-[calc(4rem+env(safe-area-inset-bottom))]">
+      <body className="flex min-h-full flex-col overflow-x-clip max-sm:pb-[calc(4rem+env(safe-area-inset-bottom))]">
         <SiteHeader />
         <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-6">
           {children}
