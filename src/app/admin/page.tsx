@@ -6,15 +6,26 @@ import {
   ReviewCard,
   type PublicReview,
 } from "@/components/business/review-card";
+import { ListingCard } from "@/components/services/listing-card";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { PageSpinner } from "@/components/ui/spinner";
 import { requireAdmin } from "@/lib/auth";
-import { REPORT_AUTO_REMOVE_DAYS, REPORT_REASONS } from "@/lib/constants";
+import {
+  LISTING_REPORT_REASONS,
+  REPORT_AUTO_REMOVE_DAYS,
+  REPORT_REASONS,
+} from "@/lib/constants";
+import type { ServiceListing } from "@/lib/listings";
 import { placeMeta } from "@/lib/format";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { cn } from "@/lib/utils";
 
-import { curateBusiness, moderateBusiness, moderateReview } from "./actions";
+import {
+  curateBusiness,
+  moderateBusiness,
+  moderateListing,
+  moderateReview,
+} from "./actions";
 
 export const metadata: Metadata = {
   title: "Admin · BackpackerReview",
@@ -24,10 +35,16 @@ export const metadata: Metadata = {
 const REVIEW_FIELDS =
   "id, role, employment_type, employment_basis, period_month, period_year, pay_type, hourly_rate, got_payslip, cash_no_receipt, unpaid_trial, counts_88_days, weekly_hours, tags, comment, status, moderation_reason, created_at, businesses (slug, name)";
 
+const LISTING_FIELDS =
+  "id, title, description, category, contact, locality, region, lat, lng, status, moderation_reason, created_at, expires_at";
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 const reasonLabel = new Map<string, string>(
   REPORT_REASONS.map((r) => [r.value, r.label]),
+);
+const listingReasonLabel = new Map<string, string>(
+  LISTING_REPORT_REASONS.map((r) => [r.value, r.label]),
 );
 
 const dateFormat = new Intl.DateTimeFormat("en-AU", {
@@ -43,9 +60,9 @@ export default function AdminPage() {
       <div className="flex flex-col gap-1">
         <h1 className="text-2xl leading-[30px] font-bold">Admin</h1>
         <p className="text-sm text-muted-foreground">
-          Only reviews that need a decision show up here. Reported reviews are
-          removed automatically after {REPORT_AUTO_REMOVE_DAYS} days if
-          nobody resolves them.
+          Only reviews and listings that need a decision show up here.
+          Reported content is removed automatically after{" "}
+          {REPORT_AUTO_REMOVE_DAYS} days if nobody resolves it.
         </p>
       </div>
       <Suspense fallback={<PageSpinner />}>
@@ -61,7 +78,14 @@ async function loadQueues() {
   // así nunca se prerenderiza con datos de moderación.
   await requireAdmin();
   const admin = createAdminClient();
-  const [held, reported, businesses, likelyClosed] = await Promise.all([
+  const [
+    held,
+    reported,
+    businesses,
+    likelyClosed,
+    heldListings,
+    reportedListings,
+  ] = await Promise.all([
     admin
       .from("reviews")
       .select(REVIEW_FIELDS)
@@ -87,26 +111,46 @@ async function loadQueues() {
       )
       .eq("open_status", "likely_closed")
       .order("name", { ascending: true }),
+    admin
+      .from("listings")
+      .select(LISTING_FIELDS)
+      .eq("status", "held")
+      .order("created_at", { ascending: true }),
+    admin
+      .from("listings")
+      .select(
+        `${LISTING_FIELDS}, reports!inner (id, reason, details, reporter_id, created_at, status)`,
+      )
+      .in("status", ["published", "hidden"])
+      .eq("reports.status", "open")
+      .order("created_at", { ascending: true }),
   ]);
 
   const now = Date.now();
-  const reportedWithDeadline = (reported.data ?? [])
-    .map((r) => {
-      const oldest = Math.min(
-        ...r.reports.map((rep) => new Date(rep.created_at).getTime()),
-      );
-      const daysLeft = Math.max(
-        0,
-        Math.ceil((oldest + REPORT_AUTO_REMOVE_DAYS * DAY_MS - now) / DAY_MS),
-      );
-      const reporters = new Set(r.reports.map((rep) => rep.reporter_id)).size;
-      return { ...r, oldest, daysLeft, reporters };
-    })
-    .sort((a, b) => a.oldest - b.oldest);
+  const withDeadline = <
+    T extends { reports: { created_at: string; reporter_id: string | null }[] },
+  >(
+    rows: T[],
+  ) =>
+    rows
+      .map((r) => {
+        const oldest = Math.min(
+          ...r.reports.map((rep) => new Date(rep.created_at).getTime()),
+        );
+        const daysLeft = Math.max(
+          0,
+          Math.ceil((oldest + REPORT_AUTO_REMOVE_DAYS * DAY_MS - now) / DAY_MS),
+        );
+        const reporters = new Set(r.reports.map((rep) => rep.reporter_id)).size;
+        return { ...r, oldest, daysLeft, reporters };
+      })
+      .sort((a, b) => a.oldest - b.oldest);
 
   return {
     held: held.data ?? [],
-    reported: reportedWithDeadline,
+    reported: withDeadline(reported.data ?? []),
+    heldListings: heldListings.data ?? [],
+    reportedListings: withDeadline(reportedListings.data ?? []),
     businesses: businesses.data ?? [],
     likelyClosed: (likelyClosed.data ?? []).map((b) => {
       const checks = b.business_checks;
@@ -129,6 +173,8 @@ async function Queues() {
     reported: reportedList,
     businesses,
     likelyClosed,
+    heldListings,
+    reportedListings,
   } = await loadQueues();
 
   return (
@@ -142,31 +188,12 @@ async function Queues() {
           const { reporters, daysLeft } = r;
           return (
             <ReviewItem key={r.id} review={r}>
-              <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
-                <Badge tone={r.status === "hidden" ? "bad" : "neutral"}>
-                  {r.status === "hidden" ? "Hidden" : "Still published"}
-                </Badge>
-                <span className="text-muted-foreground">
-                  {reporters} {reporters === 1 ? "reporter" : "reporters"} ·
-                  auto-removes in {daysLeft} {daysLeft === 1 ? "day" : "days"}
-                </span>
-              </div>
-              <ul className="flex flex-col gap-2 text-sm">
-                {r.reports.map((rep) => (
-                  <li key={rep.id} className="rounded-xl bg-secondary p-3">
-                    <p className="font-semibold">
-                      {reasonLabel.get(rep.reason) ?? rep.reason}
-                      <span className="font-medium text-muted-foreground">
-                        {" "}
-                        · {dateFormat.format(new Date(rep.created_at))}
-                      </span>
-                    </p>
-                    {rep.details && (
-                      <p className="whitespace-pre-line">{rep.details}</p>
-                    )}
-                  </li>
-                ))}
-              </ul>
+              <ReportList
+                item={r}
+                reporters={reporters}
+                daysLeft={daysLeft}
+                labels={reasonLabel}
+              />
               <Actions>
                 <form action={moderateReview.bind(null, r.id, "publish")}>
                   <SubmitButton variant="outline" className="w-full">
@@ -207,6 +234,57 @@ async function Queues() {
               </form>
             </Actions>
           </ReviewItem>
+        ))}
+      </Queue>
+
+      <Queue
+        title="Reported listings"
+        count={reportedListings.length}
+        empty="No open reports on listings."
+      >
+        {reportedListings.map((l) => (
+          <ListingItem key={l.id} listing={l}>
+            <ReportList
+              item={l}
+              reporters={l.reporters}
+              daysLeft={l.daysLeft}
+              labels={listingReasonLabel}
+            />
+            <Actions>
+              <form action={moderateListing.bind(null, l.id, "publish")}>
+                <SubmitButton variant="outline" className="w-full">
+                  {l.status === "hidden" ? "Restore" : "Keep"}
+                </SubmitButton>
+              </form>
+              <form action={moderateListing.bind(null, l.id, "remove")}>
+                <SubmitButton className="w-full">Remove</SubmitButton>
+              </form>
+            </Actions>
+          </ListingItem>
+        ))}
+      </Queue>
+
+      <Queue
+        title="Held listings"
+        count={heldListings.length}
+        empty="No listings waiting."
+      >
+        {heldListings.map((l) => (
+          <ListingItem key={l.id} listing={l}>
+            <p className="text-xs font-semibold text-muted-foreground">
+              Why held: {formatReason(l.moderation_reason)}
+            </p>
+            <Actions>
+              <form action={moderateListing.bind(null, l.id, "publish")}>
+                <SubmitButton className="w-full">Publish</SubmitButton>
+              </form>
+              <form action={moderateListing.bind(null, l.id, "remove")}>
+                <SubmitButton variant="outline" className="w-full">
+                  Remove
+                </SubmitButton>
+              </form>
+            </Actions>
+          </ListingItem>
         ))}
       </Queue>
 
@@ -364,6 +442,69 @@ function ReviewItem({
       <ReviewCard review={review} showReportLink={false} />
       <div className="flex flex-col gap-3 px-1">{children}</div>
     </li>
+  );
+}
+
+function ListingItem({
+  listing,
+  children,
+}: {
+  listing: ServiceListing;
+  children: ReactNode;
+}) {
+  return (
+    <li className="flex flex-col gap-3">
+      <ListingCard listing={listing} showReport={false} />
+      <div className="flex flex-col gap-3 px-1">{children}</div>
+    </li>
+  );
+}
+
+function ReportList({
+  item,
+  reporters,
+  daysLeft,
+  labels,
+}: {
+  item: {
+    status: string;
+    reports: {
+      id: string;
+      reason: string;
+      details: string | null;
+      created_at: string;
+    }[];
+  };
+  reporters: number;
+  daysLeft: number;
+  labels: Map<string, string>;
+}) {
+  return (
+    <>
+      <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
+        <Badge tone={item.status === "hidden" ? "bad" : "neutral"}>
+          {item.status === "hidden" ? "Hidden" : "Still published"}
+        </Badge>
+        <span className="text-muted-foreground">
+          {reporters} {reporters === 1 ? "reporter" : "reporters"} ·
+          auto-removes in {daysLeft} {daysLeft === 1 ? "day" : "days"}
+        </span>
+      </div>
+      <ul className="flex flex-col gap-2 text-sm">
+        {item.reports.map((rep) => (
+          <li key={rep.id} className="rounded-xl bg-secondary p-3">
+            <p className="font-semibold">
+              {labels.get(rep.reason) ?? rep.reason}
+              <span className="font-medium text-muted-foreground">
+                {" "}
+                · {dateFormat.format(new Date(rep.created_at))}
+              </span>
+            </p>
+            {rep.details && <p className="whitespace-pre-line">{rep.details}</p>}
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }
 

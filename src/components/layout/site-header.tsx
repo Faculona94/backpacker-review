@@ -18,12 +18,23 @@ export function SiteHeader() {
   return (
     <header className="border-b border-border bg-card">
       <div className="mx-auto flex h-14 w-full max-w-3xl items-center justify-between px-4">
-        <Link
-          href="/"
-          className="text-lg font-extrabold tracking-tight text-foreground"
-        >
-          Backpacker<span className="text-primary">Review</span>
-        </Link>
+        <div className="flex items-center gap-4">
+          <Link
+            href="/"
+            className="text-lg font-extrabold tracking-tight text-foreground"
+          >
+            Backpacker<span className="text-primary">Review</span>
+          </Link>
+          {/* En mobile estos links van en la barra inferior. */}
+          <nav aria-label="Sections" className="hidden items-center gap-1 sm:flex">
+            <Button asChild variant="ghost" size="sm">
+              <Link href="/map">Map</Link>
+            </Button>
+            <Button asChild variant="ghost" size="sm">
+              <Link href="/services">Services</Link>
+            </Button>
+          </nav>
+        </div>
         <Suspense fallback={<div className="h-9 w-20" />}>
           <AuthButton />
         </Suspense>

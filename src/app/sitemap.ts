@@ -4,7 +4,7 @@ import { cacheLife } from "next/cache";
 import { SITE_URL } from "@/lib/site";
 import { createPublicClient } from "@/lib/supabase/public";
 
-const STATIC_PATHS = ["/", "/map", "/resources", "/report", "/terms", "/privacy", "/how-we-make-money"];
+const STATIC_PATHS = ["/", "/map", "/services", "/resources", "/report", "/terms", "/privacy", "/how-we-make-money"];
 
 /**
  * Páginas estáticas + fichas con al menos 1 reseña publicada. Las fichas sin

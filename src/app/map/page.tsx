@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 
 export default function MapPage() {
   return (
-    <div className="-mx-4 -my-6 h-[calc(100dvh-3.5rem)] min-h-[480px]">
+    <div className="-mx-4 -my-6 h-[calc(100dvh-3.5rem)] min-h-[480px] max-sm:h-[calc(100dvh-7.5rem-env(safe-area-inset-bottom))]">
       <h1 className="sr-only">Map of workplaces</h1>
       <MapView />
     </div>

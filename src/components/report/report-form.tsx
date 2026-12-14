@@ -8,6 +8,7 @@ import type { ReportFormState } from "@/app/report/schema";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import {
+  LISTING_REPORT_REASONS,
   REPORT_AUTO_REMOVE_DAYS,
   REPORT_DETAILS_MAX,
   REPORT_REASONS,
@@ -16,14 +17,21 @@ import { cn } from "@/lib/utils";
 
 const initialState: ReportFormState = { status: "idle" };
 
-export function ReportForm({
-  reviewId,
-  businessSlug,
-}: {
-  reviewId: string;
-  businessSlug: string | null;
-}) {
+export type ReportTarget =
+  | { kind: "review"; id: string; businessSlug: string | null }
+  | { kind: "listing"; id: string };
+
+export function ReportForm({ target }: { target: ReportTarget }) {
   const [state, action, pending] = useActionState(submitReport, initialState);
+  const isListing = target.kind === "listing";
+  const noun = isListing ? "listing" : "review";
+  const reasons = isListing ? LISTING_REPORT_REASONS : REPORT_REASONS;
+  const back =
+    target.kind === "listing"
+      ? { href: "/services", label: "Back to Services" }
+      : target.businessSlug
+        ? { href: `/b/${target.businessSlug}`, label: "Back to the business" }
+        : null;
   const [reason, setReason] = useState("");
   const [details, setDetails] = useState("");
 
@@ -37,12 +45,12 @@ export function ReportForm({
           <p className="font-semibold">Thanks. We&apos;ll look into it.</p>
           <p>
             If a report isn&apos;t resolved within {REPORT_AUTO_REMOVE_DAYS}{" "}
-            days, the review is taken down.
+            days, the {noun} is taken down.
           </p>
         </div>
-        {businessSlug && (
+        {back && (
           <Button asChild className="w-full">
-            <Link href={`/b/${businessSlug}`}>Back to the business</Link>
+            <Link href={back.href}>{back.label}</Link>
           </Button>
         )}
       </div>
@@ -51,13 +59,17 @@ export function ReportForm({
 
   return (
     <form action={action} className="flex flex-col gap-6">
-      <input type="hidden" name="review_id" value={reviewId} />
+      <input
+        type="hidden"
+        name={isListing ? "listing_id" : "review_id"}
+        value={target.id}
+      />
 
       <fieldset className="flex flex-col gap-2">
         <legend className="mb-2 text-base font-bold">
-          What&apos;s wrong with this review?
+          What&apos;s wrong with this {noun}?
         </legend>
-        {REPORT_REASONS.map((r) => (
+        {reasons.map((r) => (
           <label
             key={r.value}
             className={cn(
@@ -87,7 +99,9 @@ export function ReportForm({
           Details{" "}
           <span className="font-medium text-muted-foreground">(optional)</span>
           <span className="block text-sm font-normal text-muted-foreground">
-            Tell us what&apos;s inaccurate or which part identifies someone.
+            {isListing
+              ? "Tell us what's misleading or not allowed."
+              : "Tell us what's inaccurate or which part identifies someone."}
           </span>
         </span>
         <textarea
@@ -121,7 +135,7 @@ export function ReportForm({
         {pending ? "Sending…" : "Send report"}
       </Button>
       <p className="-mt-3 text-center text-xs text-muted-foreground">
-        Your name and email are never shown to the business or other users.
+        Your name and email are never shown to other users.
       </p>
     </form>
   );

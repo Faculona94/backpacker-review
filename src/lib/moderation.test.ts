@@ -5,8 +5,11 @@ import {
   appendReason,
   AUTHOR_DELETED,
   checkCommentText,
+  checkListingText,
+  decideListingStatus,
   isAuthorDeleted,
   decideStatus,
+  listingReasonMessages,
   reasonMessages,
   shouldHideForReports,
   type ModerationInput,
@@ -186,5 +189,72 @@ describe("isAuthorDeleted", () => {
     assert.equal(isAuthorDeleted(appendReason("clean", AUTHOR_DELETED)), true);
     assert.equal(isAuthorDeleted("clean,reports:hidden"), false);
     assert.equal(isAuthorDeleted(null), false);
+  });
+});
+
+const listingCodes = (text: string) => checkListingText(text).map((i) => i.code);
+
+describe("checkListingText", () => {
+  it("passes ordinary service listings", () => {
+    for (const text of [
+      "2009 Toyota Hiace campervan, rego until March, new tyres.",
+      "Surf lessons for beginners at Bondi, boards and wetsuits included.",
+      "Room in a shared house in Fremantle, $180 a week, bills included.",
+      "End of lease cleaning, I bring my own products.",
+      "Bike repairs and tune-ups, flat tyres fixed the same day.",
+    ]) {
+      assert.deepEqual(listingCodes(text), [], text);
+    }
+  });
+
+  it("flags prohibited services", () => {
+    assert.ok(listingCodes("Cheap lifts from Sydney to Byron").includes("prohibited"));
+    assert.ok(listingCodes("Relaxing massage at your hostel").includes("prohibited"));
+    assert.ok(listingCodes("Selling a case of beer, unopened").includes("prohibited"));
+    assert.ok(listingCodes("Visa advice for your second year").includes("prohibited"));
+    assert.ok(listingCodes("We are hiring fruit pickers").includes("prohibited"));
+  });
+
+  it("asks to move contact details to the Contact field", () => {
+    const issues = checkListingText("Call me on 0412 345 678");
+    assert.deepEqual(issues.map((i) => i.code), ["phone"]);
+    assert.match(issues[0]!.fix, /Contact field/);
+  });
+});
+
+describe("decideListingStatus", () => {
+  const clean = {
+    title: "Surf lessons",
+    description: "Beginner lessons at Bondi, boards included.",
+    accountAgeHours: 500,
+  };
+
+  it("publishes a clean listing", () => {
+    assert.deepEqual(decideListingStatus(clean), {
+      status: "published",
+      reason: "clean",
+    });
+  });
+
+  it("holds prohibited services, contact details in the text and new accounts", () => {
+    assert.deepEqual(
+      decideListingStatus({ ...clean, title: "Airport transfers" }),
+      { status: "held", reason: "text:prohibited" },
+    );
+    assert.deepEqual(
+      decideListingStatus({ ...clean, description: "Email me: a@b.com" }),
+      { status: "held", reason: "text:email" },
+    );
+    assert.deepEqual(decideListingStatus({ ...clean, accountAgeHours: 2 }), {
+      status: "held",
+      reason: "abuse:new_account",
+    });
+  });
+
+  it("explains held listings, abuse signals generically", () => {
+    const messages = listingReasonMessages("text:phone,abuse:new_account");
+    assert.equal(messages.length, 2);
+    assert.match(messages[0]!, /Contact field/);
+    assert.doesNotMatch(messages[1]!, /24/);
   });
 });

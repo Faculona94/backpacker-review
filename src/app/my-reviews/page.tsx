@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { MyTabs } from "@/components/layout/my-tabs";
 import { DeleteReviewButton } from "@/components/review/delete-review-button";
 import { Button } from "@/components/ui/button";
 import { PageSpinner } from "@/components/ui/spinner";
@@ -48,6 +49,7 @@ const dateFormat = new Intl.DateTimeFormat("en-AU", {
 export default function MyReviewsPage() {
   return (
     <section className="mx-auto flex w-full max-w-sm flex-col gap-6">
+      <MyTabs active="/my-reviews" />
       <h1 className="text-2xl leading-[30px] font-bold">My reviews</h1>
       <Suspense fallback={<PageSpinner />}>
         <MyReviewsList />

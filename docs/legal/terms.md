@@ -2,7 +2,7 @@
 
 # Terms of use
 
-_Last updated: 2 December 2026_
+_Last updated: 10 December 2026_
 
 BackpackerReview ("we", "us") is a free website where people on working holiday visas share facts about pay and working conditions at Australian workplaces. By using the site you agree to these terms.
 
@@ -41,6 +41,16 @@ Anyone with an account can [report a review](/report). A review reported by two 
 ## Business information
 
 Business names, addresses and categories come from Foursquare Open Source Places (Apache 2.0) and from users. Maps use © OpenStreetMap contributors and OpenFreeMap. A business being listed doesn't mean it endorses or is connected to this site.
+
+## Backpacker services
+
+The [Services](/services) page lets people with an account post free listings offering things to other backpackers, such as a van for sale, a room, lessons or odd jobs.
+
+- **We don't verify or guarantee any service, listing or person.** Any deal is between you and the other person. Meet in public, check what you're buying, and never pay in advance.
+- Listings must be legal, accurate and your own. These are not allowed: alcohol, tobacco or vapes; passenger transport or lifts; health, medical or massage services; weapons; drugs; visa or migration advice; financial or tax advice; jobs and recruitment; adult services; gambling.
+- Contact details go only in the Contact field and are shown only to people who are logged in.
+- Listings are checked automatically like reviews, expire after 30 days (you can renew them), and you can have up to 3 at a time.
+- Anyone with an account can report a listing. A listing reported by two different people is hidden while we check it, and any listing with a report that isn't resolved within 5 days is taken down. We may remove any listing that breaks these terms.
 
 ## Our responsibility
 

@@ -1,15 +1,15 @@
-// Auto-moderación de reseñas (SPEC § Auto-moderación).
+// Auto-moderación de reseñas y avisos (SPEC § Auto-moderación).
 // Funciones puras, sin imports de server: las reglas de texto corren también en
 // el form para avisar en vivo. La autoridad es el server (saveReview).
 
 import {
   BUSINESS_REVIEWS_24H_MAX,
+  LISTING_PROHIBITED_TERMS,
   MODERATION_BLOCKED_TERMS,
   NEW_ACCOUNT_HOURS,
   PLAUSIBLE_HOURLY_RATE,
   REPORTS_TO_HIDE,
   type PayType,
-  type ReviewStatus,
 } from "@/lib/constants";
 
 // --- Reglas de texto -------------------------------------------------------
@@ -73,14 +73,21 @@ const isYear = (s: string | undefined) => !!s && /^(?:19|20)\d\d$/.test(s);
 
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-const BLOCKED_RE = new RegExp(
-  `\\b(?:${MODERATION_BLOCKED_TERMS.map((t) =>
-    t.endsWith("*")
-      ? `${escapeRe(t.slice(0, -1)).replace(/ /g, "\\s+")}\\w*`
-      : escapeRe(t).replace(/ /g, "\\s+"),
-  ).join("|")})\\b`,
-  "i",
-);
+/** Palabra entera, o prefijo si termina en "*"; los espacios aceptan varios. */
+const termsRe = (terms: readonly string[]) =>
+  new RegExp(
+    `\\b(?:${terms
+      .map((t) =>
+        t.endsWith("*")
+          ? `${escapeRe(t.slice(0, -1)).replace(/ /g, "\\s+")}\\w*`
+          : escapeRe(t).replace(/ /g, "\\s+"),
+      )
+      .join("|")})\\b`,
+    "i",
+  );
+
+const BLOCKED_RE = termsRe(MODERATION_BLOCKED_TERMS);
+const PROHIBITED_RE = termsRe(LISTING_PROHIBITED_TERMS);
 
 /** Mayúscula inicial case-insensitive: "boss" → "[Bb]oss". */
 const ci = (word: string) =>
@@ -177,12 +184,9 @@ function isSpam(text: string): boolean {
   return /(\S)\1{5,}/.test(text) || /\b(\w+)(?:\s+\1\b){3,}/i.test(text);
 }
 
-/** Problemas del comentario libre, con la sugerencia para corregirlos. */
-export function checkCommentText(text: string | null | undefined): TextIssue[] {
-  const t = (text ?? "").trim();
-  if (!t) return [];
+function textFlags(t: string): Record<TextIssueCode, boolean> {
   const withoutEmails = t.replace(EMAIL_RE, " ");
-  const found: Record<TextIssueCode, boolean> = {
+  return {
     phone: hasPhone(t),
     email: withoutEmails !== t,
     url: URL_RES.some((re) => re.test(withoutEmails)),
@@ -191,6 +195,13 @@ export function checkCommentText(text: string | null | undefined): TextIssue[] {
     shouting: isShouting(t),
     spam: isSpam(t),
   };
+}
+
+/** Problemas del comentario libre, con la sugerencia para corregirlos. */
+export function checkCommentText(text: string | null | undefined): TextIssue[] {
+  const t = (text ?? "").trim();
+  if (!t) return [];
+  const found = textFlags(t);
   return TEXT_ISSUE_CODES.filter((c) => found[c]).map((code) => ({
     code,
     fix: TEXT_FIXES[code],
@@ -249,12 +260,19 @@ export function decideStatus(input: ModerationInput): ModerationDecision {
 
 /** Mensajes para el autor ("My reviews"). Los de abuso salen genéricos. */
 export function reasonMessages(reason: string | null): string[] {
+  return messagesFor(reason, TEXT_FIXES);
+}
+
+function messagesFor(
+  reason: string | null,
+  fixes: Readonly<Record<string, string>>,
+): string[] {
   if (!reason || reason === "clean") return [];
   const out = new Set<string>();
   for (const code of reason.split(",")) {
     const [kind, name] = code.split(":");
-    if (kind === "text" && name && name in TEXT_FIXES) {
-      out.add(TEXT_FIXES[name as TextIssueCode]);
+    if (kind === "text" && name && Object.hasOwn(fixes, name)) {
+      out.add(fixes[name]!);
     } else if (kind === "abuse") {
       out.add(ABUSE_MESSAGE);
     }
@@ -262,12 +280,72 @@ export function reasonMessages(reason: string | null): string[] {
   return [...out];
 }
 
+// --- Avisos de servicios (Fase 10) ----------------------------------------
+
+export const LISTING_ISSUE_CODES = [...TEXT_ISSUE_CODES, "prohibited"] as const;
+export type ListingIssueCode = (typeof LISTING_ISSUE_CODES)[number];
+export type ListingIssue = { code: ListingIssueCode; fix: string };
+
+/**
+ * Mismas reglas que las reseñas, con fixes propios: el contacto va en su campo
+ * (solo lo ven usuarios logueados), nunca en el texto.
+ */
+const LISTING_FIXES: Record<ListingIssueCode, string> = {
+  ...TEXT_FIXES,
+  phone: "Put contact details in the Contact field, not in the text.",
+  email: "Put contact details in the Contact field, not in the text.",
+  url: "Remove the link. Put contact details in the Contact field.",
+  abusive: "Remove insults or accusations. Describe what you offer.",
+  person_name: "Describe what you offer, don't name people.",
+  prohibited:
+    "This looks like something we don't allow (see the list). If it isn't, it will be checked before it's published.",
+};
+
+/** Problemas del título + descripción de un aviso. */
+export function checkListingText(text: string | null | undefined): ListingIssue[] {
+  const t = (text ?? "").trim();
+  if (!t) return [];
+  const found: Record<ListingIssueCode, boolean> = {
+    ...textFlags(t),
+    prohibited: PROHIBITED_RE.test(t),
+  };
+  return LISTING_ISSUE_CODES.filter((c) => found[c]).map((code) => ({
+    code,
+    fix: LISTING_FIXES[code],
+  }));
+}
+
+export type ListingModerationInput = {
+  title: string;
+  description: string;
+  /** Horas desde que se creó la cuenta del dueño. */
+  accountAgeHours: number;
+};
+
+/** Mismo formato de `reason` que las reseñas ("text:phone,abuse:new_account"). */
+export function decideListingStatus(
+  input: ListingModerationInput,
+): ModerationDecision {
+  const codes = checkListingText(`${input.title}\n${input.description}`).map(
+    (i) => `text:${i.code}`,
+  );
+  if (input.accountAgeHours < NEW_ACCOUNT_HOURS) codes.push("abuse:new_account");
+  return codes.length === 0
+    ? { status: "published", reason: "clean" }
+    : { status: "held", reason: codes.join(",") };
+}
+
+/** Mensajes para el dueño ("My listings"). Los de abuso salen genéricos. */
+export function listingReasonMessages(reason: string | null): string[] {
+  return messagesFor(reason, LISTING_FIXES);
+}
+
 // --- Reportes --------------------------------------------------------------
 
-/** 2 reportantes distintos con reporte abierto ocultan una reseña publicada. */
+/** 2 reportantes distintos con reporte abierto ocultan una reseña o aviso publicado. */
 export function shouldHideForReports(
   distinctReporters: number,
-  status: ReviewStatus,
+  status: string,
 ): boolean {
   return status === "published" && distinctReporters >= REPORTS_TO_HIDE;
 }
