@@ -11,7 +11,7 @@ const legalLinks = [
 export function SiteFooter() {
   return (
     <footer className="border-t border-border bg-card">
-      <div className="mx-auto flex w-full max-w-3xl flex-col gap-3 px-4 py-6">
+      <div className="mx-auto flex w-full max-w-3xl flex-col gap-3 px-4 py-6 lg:max-w-6xl">
         <nav aria-label="Legal">
           <ul className="flex flex-wrap gap-x-4 gap-y-2 text-sm font-semibold">
             {legalLinks.map((link) => (

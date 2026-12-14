@@ -16,6 +16,9 @@ export type AnalyticsEvents = {
   start_review: { slug: string; editing: boolean };
   submit_review: { slug: string; status: "published" | "held" };
   affiliate_click: { partner: string; placement: "resources" | "business" };
+  home_chip_click: { chip: string };
+  home_feed_click: { slug: string };
+  review_cta_click: { placement: "home" | "nav" | "header" };
 };
 
 export function track<E extends keyof AnalyticsEvents>(

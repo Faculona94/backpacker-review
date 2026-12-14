@@ -23,7 +23,19 @@ type Status = "idle" | "loading" | "done" | "error";
 const MIN_CHARS = 2;
 const DEBOUNCE_MS = 200;
 
-export function BusinessSearch() {
+/**
+ * `target`: a dónde lleva elegir un resultado. "business" abre la ficha;
+ * "review" va directo al formulario (flujo "Write a review" desde la home/nav).
+ */
+export function BusinessSearch({
+  target = "business",
+  autoFocus = false,
+}: {
+  target?: "business" | "review";
+  autoFocus?: boolean;
+} = {}) {
+  const hrefFor = (slug: string) =>
+    target === "review" ? `/b/${slug}/review` : `/b/${slug}`;
   const router = useRouter();
   const listId = useId();
   const [query, setQuery] = useState("");
@@ -81,7 +93,7 @@ export function BusinessSearch() {
       setActive((i) => (i <= 0 ? shown.length - 1 : i - 1));
     } else if (e.key === "Enter" && active >= 0) {
       e.preventDefault();
-      router.push(`/b/${shown[active].slug}`);
+      router.push(hrefFor(shown[active].slug));
     }
   }
 
@@ -104,7 +116,8 @@ export function BusinessSearch() {
             active >= 0 ? `${listId}-${active}` : undefined
           }
           autoComplete="off"
-          placeholder="Search a business, e.g. cafe margaret river"
+          placeholder="Search a farm, café, hostel or town…"
+          autoFocus={autoFocus}
           value={query}
           onChange={(e) => {
             setQuery(e.target.value);
@@ -129,7 +142,7 @@ export function BusinessSearch() {
                 aria-selected={i === active}
               >
                 <Link
-                  href={`/b/${r.slug}`}
+                  href={hrefFor(r.slug)}
                   tabIndex={-1}
                   className={cn(
                     "flex min-h-11 flex-col justify-center border-b border-border px-4 py-2 last:border-b-0 hover:bg-muted",
