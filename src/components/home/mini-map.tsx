@@ -24,7 +24,8 @@ export default function MiniMap() {
     let remove = () => {};
 
     (async () => {
-      const { Map: MapLibreMap } = await import("maplibre-gl");
+      const { AttributionControl, Map: MapLibreMap } =
+        await import("maplibre-gl");
       if (cancelled || !container.current) return;
       const map = new MapLibreMap({
         container: container.current,
@@ -35,12 +36,21 @@ export default function MiniMap() {
           [AU_BOUNDS.maxLng, AU_BOUNDS.maxLat],
         ],
         fitBoundsOptions: { padding: 24 },
-        attributionControl: {
+        attributionControl: false,
+      });
+      // Arriba a la derecha: abajo queda la tarjeta "Explore workplaces".
+      map.addControl(
+        new AttributionControl({
           compact: true,
           customAttribution: "Places © Foursquare (Apache 2.0)",
-        },
-      });
+        }),
+        "top-right",
+      );
       remove = () => map.remove();
+      // Se registra antes del fetch: `load` puede dispararse mientras tanto.
+      const loaded = new Promise<void>((resolve) =>
+        map.once("load", () => resolve()),
+      );
 
       const { data } = await createClient().rpc("businesses_in_bbox", {
         min_lng: AU_BOUNDS.minLng,
@@ -50,23 +60,23 @@ export default function MiniMap() {
         only_reviewed: true,
         max_results: MAX_PINS,
       });
+      await loaded;
       if (cancelled) return;
-      const addPins = () => {
-        map.addSource("reviewed", { type: "geojson", data: toFeatures(data ?? []) });
-        map.addLayer({
-          id: "reviewed",
-          type: "circle",
-          source: "reviewed",
-          paint: {
-            "circle-color": COLOR.primary,
-            "circle-radius": 7,
-            "circle-stroke-color": COLOR.card,
-            "circle-stroke-width": 2,
-          },
-        });
-      };
-      if (map.loaded()) addPins();
-      else map.once("load", addPins);
+      map.addSource("reviewed", {
+        type: "geojson",
+        data: toFeatures(data ?? []),
+      });
+      map.addLayer({
+        id: "reviewed",
+        type: "circle",
+        source: "reviewed",
+        paint: {
+          "circle-color": COLOR.primary,
+          "circle-radius": 7,
+          "circle-stroke-color": COLOR.card,
+          "circle-stroke-width": 2,
+        },
+      });
     })();
 
     return () => {
