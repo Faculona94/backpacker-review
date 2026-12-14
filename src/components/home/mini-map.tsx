@@ -75,5 +75,10 @@ export default function MiniMap() {
     };
   }, []);
 
-  return <div ref={container} className="absolute inset-0" aria-hidden="true" />;
+  // maplibregl-map fuerza `position: relative`: el posicionado va en el wrapper.
+  return (
+    <div className="absolute inset-0" aria-hidden="true">
+      <div ref={container} className="size-full" />
+    </div>
+  );
 }

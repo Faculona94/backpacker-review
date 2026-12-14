@@ -21,7 +21,7 @@ export default function HomePage() {
     <div className="flex flex-col gap-8 lg:relative lg:left-1/2 lg:w-[min(72rem,calc(100vw-3rem))] lg:-translate-x-1/2 lg:gap-12 lg:pt-6">
       <section className="flex flex-wrap items-stretch gap-8">
         <div className={`${LEFT} flex flex-col justify-center gap-4 lg:gap-5`}>
-          <h1 className="text-[32px] leading-[38px] font-extrabold tracking-tight lg:text-[52px] lg:leading-[58px]">
+          <h1 className="text-[32px] leading-[38px] font-extrabold tracking-tight text-balance lg:text-[52px] lg:leading-[58px]">
             Know the job before you take it.
           </h1>
           <p className="text-sm text-muted-foreground lg:text-lg">
