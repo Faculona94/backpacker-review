@@ -19,6 +19,7 @@ export type AnalyticsEvents = {
   home_chip_click: { chip: string };
   home_feed_click: { slug: string };
   review_cta_click: { placement: "home" | "nav" | "header" };
+  pay_check_used: { basis: "casual" | "permanent"; below: boolean };
 };
 
 export function track<E extends keyof AnalyticsEvents>(

@@ -1,11 +1,11 @@
 import { ChevronRight, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 
-/** Acceso a la calculadora de paga (pasa a /rights en la Fase 8.7). */
+/** Acceso a la calculadora de paga (vive en /rights). */
 export function PayCheckLink() {
   return (
     <Link
-      href="/resources"
+      href="/rights"
       className="flex items-center gap-3 rounded-2xl bg-secondary px-4 py-3.5 outline-none hover:bg-secondary/80 focus-visible:ring-[3px] focus-visible:ring-ring/50"
     >
       <ShieldCheck strokeWidth={1.75} className="size-[22px] shrink-0 text-good" aria-hidden="true" />
