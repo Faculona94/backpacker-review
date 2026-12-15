@@ -117,6 +117,76 @@ Principio: **no verificar los 242k; verificar solo lo que la gente ve** (fichas 
 - Validación Zod con los valores de `REVIEW_TAG_VALUES` (incluye nuevos). Tests: clasificación completa (todo tag tiene kind) y agregados por kind.
 - **Listo cuando:** el form muestra las dos listas; la ficha muestra top pros/cons; reseñas viejas siguen mostrando sus tags agrupados.
 
+## Rediseño UX de la home (8.6–8.8)
+Mockups: https://claude.ai/artifact/XREtzr3c6gQgKXMBb6ARBa · Estudio UX/UI: https://claude.ai/artifact/22KYv6xxEZ6MBpzQuoDUAH
+
+## Fase 8.6 — Home nueva + CTA de reseña en la navegación
+Objetivo: la home deja de ser solo un buscador. Muestra valor apenas entrás (reseñas reales) e invita a contribuir.
+
+**Home (`src/app/page.tsx`, Server Component)**, de arriba hacia abajo según el mockup:
+1. Título y subtítulo actuales + `BusinessSearch`. Placeholder nuevo: `Search a farm, café, hostel…`.
+2. **Chips de acceso rápido** (`rounded-full`, scroll horizontal o wrap): `Near me` (oscuro) · `Farm work` · `Hospitality` · `Hostels` · `Counts for 88 days`. Cada uno es un `Link` a `/map?…` con los params que define la Fase 8.8. Hasta que esa fase esté hecha, apuntan a `/map` sin filtro.
+3. **"Latest reports"**: las últimas 3 reseñas `published` (4 en desktop), con join a `businesses` (name, slug, locality, region). Cada tarjeta muestra:
+   - nombre del negocio, `rol · localidad REGIÓN`, `$/h` a la derecha (solo si `pay_type = 'hourly'`, si no `—`), fecha relativa ("Reported 2 days ago").
+   - hasta 3 chips de hechos, con esta prioridad: Below minimum wage (✕) → Unpaid trial (✕) → Paid cash, no receipt (✕) → Payslip provided (✓) / No payslip (✕) → Counts for 88 days (✓).
+   - La lógica de chips va en una función pura en `src/lib/` (por ejemplo `reviewFactChips(review)`), con su `.test.ts`. Reusar `MINIMUM_WAGE` y las labels de `constants.ts`.
+   - Link "See all" → `/map?reviewed=1` (o `/map` hasta la 8.8).
+   - Sin reseñas publicadas, el bloque no se muestra (nunca una caja vacía).
+4. **Link "Am I being paid fairly?"**: fila con fondo `secondary`, ícono shield-check y chevron → `/rights` (Fase 8.7). Hasta entonces, a `/resources`.
+5. **Tarjeta CTA oscura** (`ink` de fondo): "Worked somewhere in Australia?" + "Share pay and conditions in about 2 minutes. Help the next backpacker." + botón `primary` **Write a review** + línea "Always anonymous · Checked automatically".
+6. Footer actual sin cambios.
+
+**Flujo "Write a review" sin negocio elegido**
+- Ruta nueva `/review/new`: el título "Which workplace?" + el `BusinessSearch` reutilizado con un prop para que el resultado navegue a `/b/[slug]/review` en vez de a la ficha. Incluye link "Can't find it? Add a business" → `/business/new`.
+- La tarjeta CTA y la nav apuntan a esta ruta.
+
+**Navegación**
+- Mobile (`bottom-nav.tsx`): 5 posiciones. `Explore` (antes "Search", ícono home) · `Map` · **botón central `+`** (círculo `primary` de 52px, `aria-label="Write a review"`, → `/review/new`) · `Services` · `Me`.
+- Desktop (`site-header.tsx`): botón `primary` chico "Write a review" a la izquierda de Log in / My reviews.
+- La home ya no tiene otro CTA `primary`: el botón de la tarjeta oscura es el único dentro del contenido. El `+` de la nav es navegación y no cuenta como CTA de pantalla.
+
+**Desktop (≥ `lg`)**: la home sale del `max-w-3xl` del layout y usa `max-w-6xl`, con dos filas que comparten las mismas columnas (izquierda `flex: 999 1 560px`, derecha `flex: 1 1 380px`, gap 32px):
+- Fila 1: título (52px) + subtítulo + buscador grande con botón "Search" + chips | preview del mapa (Fase 8.8; en esta fase va un placeholder estático con link a `/map`).
+- Fila 2: "Latest reports" en grilla de 2 columnas con tarjetas de igual altura | aside alineado con la primera fila de tarjetas: tarjeta CTA oscura + link "Am I being paid fairly?".
+- En mobile se apila igual que el mockup mobile.
+
+**Analytics** (`src/lib/analytics.ts`): `home_chip_click {chip}`, `home_feed_click {slug}`, `review_cta_click {placement: "home" | "nav" | "header"}`.
+
+**Listo cuando:** en el preview la home muestra reseñas reales del seed, los chips navegan, el `+` lleva a elegir negocio → formulario, desktop se ve en dos columnas alineadas, los eventos llegan a PostHog y typecheck/lint/build/test están en verde.
+
+---
+
+## Fase 8.7 — Know your rights + calculadora de paga
+Objetivo: algo útil aunque un negocio no tenga reseñas, que además trae tráfico por SEO.
+
+- Ruta nueva `/rights` (Server Component) con metadata propia ("Know your rights at work · BackpackerReview").
+- **Calculadora** (`src/components/rights/pay-check.tsx`, client):
+  - control segmentado `Casual` / `Full / part-time`, input `$ … / hour`
+  - resultado: chip `bad` "$X/h below the minimum" o `good` "At or above the minimum", con el mínimo que aplica (`MINIMUM_WAGE.base` / `.casual`) y la fecha de vigencia (`effectiveFrom`).
+  - la comparación va en una función pura testeada (`src/lib/`).
+  - no se guarda nada; evento `pay_check_used {basis, below: boolean}` (sin el monto).
+- **"The basics"**: lista de 3 items (Payslips · Unpaid trials · Piece rates on farms), cada uno con link a la página oficial de Fair Work. **El dueño revisa el copy legal antes del merge.**
+- Tarjeta "Something not right?" → Fair Work Ombudsman (link a fairwork.gov.au).
+- Link a `/rights` en el footer y desde el bloque "Below minimum wage reported" de la ficha (hoy apunta a `/resources`).
+- Agregar `/rights` al `sitemap.ts`.
+- **Listo cuando:** la calculadora responde bien en los bordes (exactamente el mínimo, 0, vacío, decimales), los tests pasan y el link de la home lleva a la página.
+
+---
+
+## Fase 8.8 — Mapa: filtros desde los chips + desktop
+Objetivo: que los chips de la home lleven a un mapa útil y que el mapa nunca se vea vacío.
+
+- **Query params** que lee `MapExplorer`:
+  - `?group=farm|hospitality|hostel`: agrupa las categorías FSQ (`businesses.category` es texto libre de FSQ) con un mapa de keywords en `constants.ts` (`CATEGORY_GROUPS`), y filtra los pines del lado del cliente sobre lo que devuelve `businesses_in_bbox`.
+  - `?counts88=1`: solo negocios con al menos una reseña `counts_88_days = 'yes'`. Necesita que el RPC devuelva `counts_88_yes`: **crear una migración nueva** que redefina `businesses_in_bbox` (nunca editar la ya aplicada) y regenerar los tipos.
+  - `?reviewed=1`: activa el toggle "Only with reviews".
+  - `?near=1`: dispara la geolocalización al cargar (el botón ya existe).
+  - Los filtros activos se ven como chips arriba del mapa, junto a "Only with reviews", y se pueden quitar.
+- **Sin estado vacío:** a zoom bajo, si no hay pines con reseñas en la vista, se muestra el aviso "No reports here yet. Worked nearby?" con link a `/review/new`.
+- **Desktop:** `/map` a ancho completo (fuera del `max-w-3xl`), alto `calc(100dvh - header)`.
+- **Preview del mapa en la home desktop:** reemplazar el placeholder de 8.6 por una imagen estática o un mini MapLibre no interactivo con los pines con reseñas, más la tarjeta "Explore workplaces near you → Open map".
+- **Listo cuando:** cada chip de la home abre el mapa con el filtro correcto aplicado y visible, la migración pasa `get_advisors` sin errores y desktop usa todo el ancho.
+
 ## Fase 9 — Afiliados en /resources
 - `src/lib/partners.ts`: lista tipada de partners `{id, section, title, description, url, affiliate: boolean}`. URLs reales las completa el dueño; placeholder → la card no se muestra.
 - `/resources` por momentos: Just arrived (banco, SIM, seguro) · Working (RSA/White Card/First Aid, Fair Work) · Money (Wise, tax return) · Leaving Australia (super). Badge "Affiliate" visible.
