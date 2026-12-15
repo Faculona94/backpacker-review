@@ -23,7 +23,8 @@ Reseñas de condiciones laborales para backpackers en Australia. Spec: @docs/SPE
 - `reviews.status`: `published | held | hidden | removed`, decidido por la auto-moderación (`src/lib/moderation.ts`), nunca por el cliente.
 - Agregados solo sobre `published`. RLS: el público solo lee `published`.
 - Nunca exponer autor. "Empleado actual" se muestra sin fecha.
-- `/report` y `/terms` siempre en el footer. Reportes sin resolver a los 5 días → `removed` automático.
+- `/report`, `/terms` y `/privacy` siempre en el footer. Reportes sin resolver a los 5 días → `removed` automático.
+- Reseñar requiere login; 1 reseña por usuario/negocio/trimestre (dentro del trimestre se edita). Las empresas nunca pueden pagar para borrar u ocultar reseñas.
 - Copy sobre hechos; nunca "escrachar/denunciar/vengarse". Sin tags de texto libre.
 - Atribución Foursquare + OpenStreetMap siempre visible en mapa y fichas. Nada de Google Maps.
 

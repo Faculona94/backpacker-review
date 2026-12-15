@@ -67,10 +67,8 @@ Prompt de arranque: **"Fase N del RUNBOOK."** Todo lo demás está acá y en CLA
 - **Listo cuando:** eventos visibles en PostHog, un error de prueba en Sentry y un backup generado.
 
 ## Ideas / decisiones pendientes (sin fase asignada)
-- **Que solo el dueño del local pueda reportar una reseña** (pedido del 2026-12-02). Antes de implementarlo hay que decidir, porque choca con:
-  - SPEC: `/report` es el canal de quejas accesible y "2 reportes de usuarios distintos → `hidden`" (con un único dueño esa regla deja de funcionar).
-  - Legal: la defensa s.31A pide un mecanismo de quejas accesible para quien se queja, no solo para dueños verificados.
-  - Alcance: verificar quién es dueño de un local entra en "Fuera de alcance" (verificación / respuestas del empleador, v2).
+- ~~Que solo el dueño del local pueda reportar una reseña~~ → **resuelto el 2026-12-15** (Fase 8.10): `/report` abierto a todos va a revisión; el botón "Report" de la app solo cuenta para `hidden` con cuentas con historial.
+- **Pagos:** proveedor y modelo a definir (merchant of record + créditos prepagos por las comisiones fijas en tickets chicos). Afecta a las Fases 11 y 13.
 
 ---
 
@@ -117,75 +115,71 @@ Principio: **no verificar los 242k; verificar solo lo que la gente ve** (fichas 
 - Validación Zod con los valores de `REVIEW_TAG_VALUES` (incluye nuevos). Tests: clasificación completa (todo tag tiene kind) y agregados por kind.
 - **Listo cuando:** el form muestra las dos listas; la ficha muestra top pros/cons; reseñas viejas siguen mostrando sus tags agrupados.
 
-## Rediseño UX de la home (8.6–8.8)
-Mockups: https://claude.ai/artifact/XREtzr3c6gQgKXMBb6ARBa · Estudio UX/UI: https://claude.ai/artifact/22KYv6xxEZ6MBpzQuoDUAH
+## Rediseño UX + decisiones 2026-12-15 (8.6–8.13)
+Prototipo clickeable + investigación: https://claude.ai/artifact/8oLaJD7hDEDbVykX2eFVdR · Estudio anterior: https://claude.ai/artifact/22KYv6xxEZ6MBpzQuoDUAH
+Reglas de negocio en `docs/SPEC.md` (secciones Home, Reseña, Auto-moderación, Herramientas, Entornos). Orden sugerido: 8.12 primero si se lanza pronto (base de previews), luego 8.6 → 8.13.
 
-## Fase 8.6 — Home nueva + CTA de reseña en la navegación
-Objetivo: la home deja de ser solo un buscador. Muestra valor apenas entrás (reseñas reales) e invita a contribuir.
+## Fase 8.6 — Home nueva (utilidad primero)
+Objetivo: valor en < 10 s aunque haya pocas reseñas. Seguir el prototipo (pantalla Home), salvo la pregunta "Doing your 88 days?", que **no va**.
+- **Hero:** "Know the job before you take it." + sub "Real pay, payslips and 88-day facts from backpackers who worked there. Anonymous. Free." + buscador pill (`Search a farm, café, hostel or town…`).
+- **Dos tarjetas lado a lado** arriba del pliegue: **Check my pay** (oscura) → `/pay` e **Is it legit?** → `/legit` (Fase 8.7). Hasta 8.7, apuntan a `/resources`.
+- **Chips:** Near me · Counts for 88 days · Farm work · Hospitality · Hostels → `/map?...` (params de 8.8; hasta entonces `/map`). Línea de confianza: "Facts, not names · Built with Fair Work info".
+- **"This month in <región>":** conteos de la región (ej. "4 of 6 got a payslip", "2 reported cash only", "3 count for 88 days") + barra de meta ("7 of 20 reports"). Región: la elegida por el usuario (chip "Change") o la piloto más cercana; default Margaret River. Con n < 3, mostrar solo la meta. Meta y regiones en `constants.ts`.
+- **Latest reports:** últimas reseñas `published` como tarjetas de hechos (negocio, rol · localidad, $/h, máx. 3 chips con negativos primero, "Reported X ago"). Lógica de chips en función pura en `src/lib/` con tests. Sin reseñas: no mostrar el bloque.
+- **CTA de contribución:** tarjeta oscura "Be the first in your town / Worked somewhere? Add it in 60 sec" → `/review/new` (elegir negocio → form). Botón `+` central en la barra inferior mobile y "Write a review" en el header desktop.
+- **Mapa fuera de la home mobile** (LCP < 2,5 s). Desktop: dos columnas alineadas (izq. contenido, der. preview del mapa, Fase 8.8).
+- Eventos PostHog: `home_tool_click {tool}`, `home_chip_click {chip}`, `home_feed_click {slug}`, `review_cta_click {placement}`.
+- **Listo cuando:** la home mobile muestra hero + 2 herramientas sin scroll en 375×667; region facts y feed con datos del preview; `/review/new` lleva al form; eventos visibles.
 
-**Home (`src/app/page.tsx`, Server Component)**, de arriba hacia abajo según el mockup:
-1. Título y subtítulo actuales + `BusinessSearch`. Placeholder nuevo: `Search a farm, café, hostel…`.
-2. **Chips de acceso rápido** (`rounded-full`, scroll horizontal o wrap): `Near me` (oscuro) · `Farm work` · `Hospitality` · `Hostels` · `Counts for 88 days`. Cada uno es un `Link` a `/map?…` con los params que define la Fase 8.8. Hasta que esa fase esté hecha, apuntan a `/map` sin filtro.
-3. **"Latest reports"**: las últimas 3 reseñas `published` (4 en desktop), con join a `businesses` (name, slug, locality, region). Cada tarjeta muestra:
-   - nombre del negocio, `rol · localidad REGIÓN`, `$/h` a la derecha (solo si `pay_type = 'hourly'`, si no `—`), fecha relativa ("Reported 2 days ago").
-   - hasta 3 chips de hechos, con esta prioridad: Below minimum wage (✕) → Unpaid trial (✕) → Paid cash, no receipt (✕) → Payslip provided (✓) / No payslip (✕) → Counts for 88 days (✓).
-   - La lógica de chips va en una función pura en `src/lib/` (por ejemplo `reviewFactChips(review)`), con su `.test.ts`. Reusar `MINIMUM_WAGE` y las labels de `constants.ts`.
-   - Link "See all" → `/map?reviewed=1` (o `/map` hasta la 8.8).
-   - Sin reseñas publicadas, el bloque no se muestra (nunca una caja vacía).
-4. **Link "Am I being paid fairly?"**: fila con fondo `secondary`, ícono shield-check y chevron → `/rights` (Fase 8.7). Hasta entonces, a `/resources`.
-5. **Tarjeta CTA oscura** (`ink` de fondo): "Worked somewhere in Australia?" + "Share pay and conditions in about 2 minutes. Help the next backpacker." + botón `primary` **Write a review** + línea "Always anonymous · Checked automatically".
-6. Footer actual sin cambios.
-
-**Flujo "Write a review" sin negocio elegido**
-- Ruta nueva `/review/new`: el título "Which workplace?" + el `BusinessSearch` reutilizado con un prop para que el resultado navegue a `/b/[slug]/review` en vez de a la ficha. Incluye link "Can't find it? Add a business" → `/business/new`.
-- La tarjeta CTA y la nav apuntan a esta ruta.
-
-**Navegación**
-- Mobile (`bottom-nav.tsx`): 5 posiciones. `Explore` (antes "Search", ícono home) · `Map` · **botón central `+`** (círculo `primary` de 52px, `aria-label="Write a review"`, → `/review/new`) · `Services` · `Me`.
-- Desktop (`site-header.tsx`): botón `primary` chico "Write a review" a la izquierda de Log in / My reviews.
-- La home ya no tiene otro CTA `primary`: el botón de la tarjeta oscura es el único dentro del contenido. El `+` de la nav es navegación y no cuenta como CTA de pantalla.
-
-**Desktop (≥ `lg`)**: la home sale del `max-w-3xl` del layout y usa `max-w-6xl`, con dos filas que comparten las mismas columnas (izquierda `flex: 999 1 560px`, derecha `flex: 1 1 380px`, gap 32px):
-- Fila 1: título (52px) + subtítulo + buscador grande con botón "Search" + chips | preview del mapa (Fase 8.8; en esta fase va un placeholder estático con link a `/map`).
-- Fila 2: "Latest reports" en grilla de 2 columnas con tarjetas de igual altura | aside alineado con la primera fila de tarjetas: tarjeta CTA oscura + link "Am I being paid fairly?".
-- En mobile se apila igual que el mockup mobile.
-
-**Analytics** (`src/lib/analytics.ts`): `home_chip_click {chip}`, `home_feed_click {slug}`, `review_cta_click {placement: "home" | "nav" | "header"}`.
-
-**Listo cuando:** en el preview la home muestra reseñas reales del seed, los chips navegan, el `+` lleva a elegir negocio → formulario, desktop se ve en dos columnas alineadas, los eventos llegan a PostHog y typecheck/lint/build/test están en verde.
-
----
-
-## Fase 8.7 — Know your rights + calculadora de paga
-Objetivo: algo útil aunque un negocio no tenga reseñas, que además trae tráfico por SEO.
-
-- Ruta nueva `/rights` (Server Component) con metadata propia ("Know your rights at work · BackpackerReview").
-- **Calculadora** (`src/components/rights/pay-check.tsx`, client):
-  - control segmentado `Casual` / `Full / part-time`, input `$ … / hour`
-  - resultado: chip `bad` "$X/h below the minimum" o `good` "At or above the minimum", con el mínimo que aplica (`MINIMUM_WAGE.base` / `.casual`) y la fecha de vigencia (`effectiveFrom`).
-  - la comparación va en una función pura testeada (`src/lib/`).
-  - no se guarda nada; evento `pay_check_used {basis, below: boolean}` (sin el monto).
-- **"The basics"**: lista de 3 items (Payslips · Unpaid trials · Piece rates on farms), cada uno con link a la página oficial de Fair Work. **El dueño revisa el copy legal antes del merge.**
-- Tarjeta "Something not right?" → Fair Work Ombudsman (link a fairwork.gov.au).
-- Link a `/rights` en el footer y desde el bloque "Below minimum wage reported" de la ficha (hoy apunta a `/resources`).
-- Agregar `/rights` al `sitemap.ts`.
-- **Listo cuando:** la calculadora responde bien en los bordes (exactamente el mínimo, 0, vacío, decimales), los tests pasan y el link de la home lleva a la página.
-
----
+## Fase 8.7 — Check my pay + Is it legit?
+- **`/pay` (Check my pay):** toggles Piece rate / Hourly y Casual / Part-time / Full-time; selector de award (Horticulture, Hospitality, Pastoral; "Not sure" → mínimo nacional). Por pieza: pago por pieza × piezas por hora = $/h. Resultado grande: "$X/h — $Y below the legal minimum" (✕) o "At or above" (✓) + regla de piece rates en farms. Si da por debajo: "Was this your job? Add your report" → `/review/new`. Botón "Send to your hostel group" (Web Share si existe; si no, copiar link). No guarda nada.
+  - Tarifas versionadas en `constants.ts` (`AWARD_RATES` con `effectiveFrom` y `source`); fecha visible + "General info, not legal advice". Función pura de cálculo con tests (bordes: exactamente el mínimo, 0, vacío, decimales, casual loading).
+- **`/legit` (Is it legit?):** checklist de red flags (placement fee, cash only/no payslip, trial unpaid largo, rent descontado sin acuerdo, no confirman 88 días por escrito, + las que sumen valor). Cada flag con 1 línea de por qué y link a Fair Work. Buscador opcional del negocio: si tiene reseñas, marcar qué flags ya reportaron otros ("2 reports: cash only"). Resultado en 3 niveles (Looks OK / Ask before you go / High risk) con qué hacer + **preguntas para hacerle al empleador**. Botón compartir.
+- Links desde home, ficha (aviso de mínimo) y footer; ambas rutas en el sitemap.
+- Eventos: `pay_check_used {award, basis, mode, below}` (sin montos), `legit_check_used {level}`.
+- **Listo cuando:** cálculo correcto con tests; `/legit` cambia de nivel según flags y muestra reportes reales de un negocio con reseñas.
 
 ## Fase 8.8 — Mapa: filtros desde los chips + desktop
-Objetivo: que los chips de la home lleven a un mapa útil y que el mapa nunca se vea vacío.
+- Query params que lee el mapa: `?group=farm|hospitality|hostel` (mapeo de categorías FSQ a grupos en `constants.ts`, mirando las categorías reales de la tabla), `?counts88=1` (negocios con al menos una reseña `published` con `counts_88_days='yes'`), `?reviewed=1`, `?near=1` (geolocalización al cargar). Filtros activos como chips removibles junto a "Only with reviews".
+- Sin reseñas en la vista: "No reports here yet. Worked nearby?" → `/review/new`.
+- Desktop: `/map` a ancho completo. Preview del mapa en la home desktop (MapLibre no interactivo, solo pines con reseñas, cargado solo en ≥ 1024 px).
+- **Listo cuando:** cada chip de la home abre el mapa con su filtro visible y removible; desktop usa todo el ancho; mobile no carga MapLibre en la home.
 
-- **Query params** que lee `MapExplorer`:
-  - `?group=farm|hospitality|hostel`: agrupa las categorías FSQ (`businesses.category` es texto libre de FSQ) con un mapa de keywords en `constants.ts` (`CATEGORY_GROUPS`), y filtra los pines del lado del cliente sobre lo que devuelve `businesses_in_bbox`.
-  - `?counts88=1`: solo negocios con al menos una reseña `counts_88_days = 'yes'`. Necesita que el RPC devuelva `counts_88_yes`: **crear una migración nueva** que redefina `businesses_in_bbox` (nunca editar la ya aplicada) y regenerar los tipos.
-  - `?reviewed=1`: activa el toggle "Only with reviews".
-  - `?near=1`: dispara la geolocalización al cargar (el botón ya existe).
-  - Los filtros activos se ven como chips arriba del mapa, junto a "Only with reviews", y se pueden quitar.
-- **Sin estado vacío:** a zoom bajo, si no hay pines con reseñas en la vista, se muestra el aviso "No reports here yet. Worked nearby?" con link a `/review/new`.
-- **Desktop:** `/map` a ancho completo (fuera del `max-w-3xl`), alto `calc(100dvh - header)`.
-- **Preview del mapa en la home desktop:** reemplazar el placeholder de 8.6 por una imagen estática o un mini MapLibre no interactivo con los pines con reseñas, más la tarjeta "Explore workplaces near you → Open map".
-- **Listo cuando:** cada chip de la home abre el mapa con el filtro correcto aplicado y visible, la migración pasa `get_advisors` sin errores y desktop usa todo el ancho.
+## Fase 8.9 — Formulario de reseña v2
+- **Pasos cortos con barra de progreso** y "~2 min"; un tema por paso; chips/botones de un toque en vez de selects. Campos y obligatorios según SPEC (tipo de trabajo → rol según tipo, contrato, paga, payslip, pago a tiempo, super, cash, trial, 88 días, alojamiento con costo/semana y descuento, horas y período, ratings, pros/cons, comentario).
+- **Migración nueva** para los campos nuevos (`job_type`, `paid_on_time`, `super_paid`, `accommodation_provided`, `accommodation_cost_week`, `accommodation_deducted`, etc.). Enums como slugs en `constants.ts`. Regenerar tipos. Agregados de la ficha incluyen los nuevos hechos y priorizan últimos 12 meses.
+- **Login al final:** el form se completa sin sesión; el borrador se guarda (localStorage); "Publish" pide login (Google / magic link) y vuelve al último paso para enviar. Nada se publica sin cuenta.
+- **1 reseña por usuario / negocio / trimestre calendario:** constraint en DB (índice único sobre `author_id, business_id, quarter`) + chequeo en el Server Action. Si ya existe en el trimestre, el form carga esa reseña en modo edición (re-evalúa moderación al guardar).
+- Hostels: el form aclara "Rate working here, not staying here".
+- Pantalla final: "You're the first to report on X" (si aplica) + compartir.
+- Tests: validación Zod de cada paso, regla de trimestre (mismo trimestre → edición, siguiente → nueva), borrador que sobrevive al login.
+- **Listo cuando:** se puede completar sin sesión, loguearse al final y publicar; una segunda reseña al mismo negocio en el trimestre abre la edición; los datos nuevos se ven en la ficha.
+
+## Fase 8.10 — Antiabuso y reportes
+- **Quitar** de `src/lib/moderation.ts` la regla "cuenta < 24 h" y la de "> 3 reseñas del mismo negocio en 24 h". **Agregar** detección de patrón: varias cuentas nuevas reseñando el mismo negocio en poco tiempo → `held` (umbral en `constants.ts`). Motivo genérico al usuario ("Extra check").
+- **Login:** Turnstile en el form de login + bloqueo de dominios de email descartables (lista en `constants.ts`, mensaje claro).
+- **Reportes:** botón "Report" de la app solo para cuentas con historial (≥ 1 reseña publicada y cuenta ≥ 7 días); 2 reportes de cuentas con historial distintas → `hidden`. `/report` sigue abierto a cualquiera (incluidos negocios) y crea un caso para revisión, sin ocultar automáticamente. Se mantiene: sin resolver a los 5 días → `removed`.
+- Resuelve el pendiente "solo el dueño del local puede reportar" (ver Ideas / decisiones pendientes).
+- Tests de cada regla nueva y de que las quitadas ya no aplican.
+- **Listo cuando:** una cuenta recién creada publica normalmente; un email descartable no puede loguearse; un reporte desde una cuenta sin historial no cuenta para `hidden`.
+
+## Fase 8.11 — Privacidad y cuenta
+- Página `/privacy` (qué guardamos: email, reseñas, eventos anónimos; para qué; retención; contacto) en el footer junto a Report y Terms. Texto a revisar por un abogado antes del lanzamiento.
+- "Delete my account" en "My reviews" / perfil: confirma, borra la cuenta y deja sus reseñas publicadas sin dueño (anónimas); opción de borrar también sus reseñas.
+- **Listo cuando:** borrar la cuenta en el preview elimina el usuario y las reseñas quedan sin `author_id` (o borradas si lo pidió); RLS sigue sin exponer autores.
+
+## Fase 8.12 — Datos y entornos
+- **Base para previews:** rama de Supabase (o proyecto aparte) conectada a los deployments Preview de Vercel; producción solo en Production. Documentar en el README.
+- **Seed:** script/migración para borrar negocios y reseñas de prueba de producción antes del lanzamiento (el seed queda solo en la base de previews).
+- **Re-import FSQ automatizado** mensual (GitHub Action o cron de Vercel).
+- **Negocios cerrados → soft delete:** ocultos de mapa, búsqueda y ficha junto con sus reseñas; si reabren, se restauran. (Reemplaza el banner "Reported closed" de la Fase 8.2.)
+- **Negocios de usuarios:** se publican solos si pasan chequeos (dirección en Australia, sin duplicado cercano por nombre + ubicación); si no, `pending`.
+- **Listo cuando:** un preview no toca la base de producción; producción sin datos "(seed)"; un negocio marcado cerrado desaparece y vuelve al reabrir.
+
+## Fase 8.13 — Tests end-to-end
+- Playwright contra el preview (o local con la base de previews): buscar negocio → ficha → empezar reseña sin sesión → login (usuario de test) → publicar → ver la reseña en la ficha; y Check my pay con un caso por debajo del mínimo.
+- Correr en CI en cada PR (GitHub Action).
+- **Listo cuando:** el flujo pasa en CI y falla si se rompe el form o el login.
 
 ## Fase 9 — Afiliados en /resources
 - `src/lib/partners.ts`: lista tipada de partners `{id, section, title, description, url, affiliate: boolean}`. URLs reales las completa el dueño; placeholder → la card no se muestra.
@@ -202,7 +196,8 @@ Objetivo: que los chips de la home lleven a un mapa útil y que el mapa nunca se
 - Términos: no verificamos ni garantizamos servicios.
 - **Listo cuando:** crear un aviso lo muestra en el mapa de `/services` (y NO en `/map`); vence solo a los 30 días; reportar lo oculta.
 
-## Fase 11 — Cobro de avisos (Stripe)
+## Fase 11 — Cobro de avisos (proveedor a definir)
+> Pendiente de decisión (2026-12-15): Stripe directo no sirve si el dueño cobra desde fuera de Australia; se evalúa merchant of record + créditos prepagos. No arrancar esta fase sin decisión.
 - Requiere cuenta Stripe del dueño (manual) + `STRIPE_SECRET_KEY` y `STRIPE_WEBHOOK_SECRET` en Vercel (Sensitive).
 - Stripe Checkout (pago único AUD 5 → 30 días). Webhook `/api/stripe/webhook` activa/extiende `expires_at`. Sin guardar tarjetas.
 - Flag `LISTINGS_FREE_UNTIL` (fecha) para mantener gratis el arranque.
