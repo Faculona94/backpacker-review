@@ -21,6 +21,7 @@
   --ring: #B4501A;
   /* Propios del dominio */
   --brand-strong: #8F3F14;      /* links */
+  --brand-on-dark: #F0B48C;     /* acento sobre tarjetas oscuras */
   --good: #175C43;  --good-soft: #E2F0E8;
   --bad: #A8321F;   --bad-soft: #FBE6E1;
   --shadow-card: 0 1px 2px rgba(31,27,22,.06), 0 4px 16px rgba(31,27,22,.06);

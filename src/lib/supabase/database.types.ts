@@ -418,6 +418,15 @@ export type Database = {
         }[]
       }
       expire_reports: { Args: { max_age?: string }; Returns: number }
+      region_facts: {
+        Args: { p_lat: number; p_lng: number; p_radius_m: number; p_tz: string }
+        Returns: {
+          cash_no_receipt: number
+          counts_88: number
+          payslip: number
+          reports: number
+        }[]
+      }
       search_businesses: {
         Args: { max_results?: number; q: string }
         Returns: {

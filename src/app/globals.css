@@ -24,6 +24,7 @@
   --ring: #b4501a;
   /* Propios del dominio */
   --brand-strong: #8f3f14; /* links */
+  --brand-on-dark: #f0b48c; /* acento sobre tarjetas oscuras */
   --good: #175c43;
   --good-soft: #e2f0e8;
   --bad: #a8321f;
@@ -60,6 +61,7 @@
   --color-ring: var(--ring);
 
   --color-brand-strong: var(--brand-strong);
+  --color-brand-on-dark: var(--brand-on-dark);
   --color-good: var(--good);
   --color-good-soft: var(--good-soft);
   --color-bad: var(--bad);
