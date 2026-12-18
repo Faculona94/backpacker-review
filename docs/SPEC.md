@@ -114,8 +114,7 @@ Al enviar, una función server-side decide el `status`:
 
 ## Entornos y datos
 - **Antes del lanzamiento se borra el seed** de producción (negocios/reseñas de prueba).
-- **Sin base aparte para previews** (decidido 2026-12-18; Branching de Supabase requiere plan Pro): previews y producción comparten
-  la base, así que lo que se prueba en un preview es real. Se puede retomar si el plan cambia.
+- **Sin base aparte para previews** (descartado 2026-12-18): los previews usan la base de producción, así que lo que se pruebe en un preview (reseñas, reportes, cuentas) hay que borrarlo después.
 - Tests end-to-end (Playwright) del flujo de reseña además de los unitarios; los PRs los revisa y mergea el dueño.
 
 ## Monetización (sin cobrarle nunca al backpacker)
@@ -153,10 +152,11 @@ Etapa 2 (post-MVP): ver `docs/RUNBOOK.md`.
 - Calculadora con awards actualizados. Red flags con explicación, cruce con reportes, 3 niveles y compartir.
 - Privacy Policy + borrar cuenta en el MVP.
 - Soft delete de negocios cerrados; negocios de usuarios se auto-publican si pasan chequeos.
-- Borrar seed antes de lanzar; base separada para previews; tests e2e.
+- Borrar seed antes de lanzar; tests e2e.
 - Pilotos Margaret River y Byron Bay; solo inglés; sin "Watch this place".
 
 ## Decisiones 2026-12-18
 - Nombre: **KnowTheJob** (rebrand en la Fase 8.14).
 - Sin QR ni acciones presenciales en hostels para el lanzamiento.
+- Sin base de datos separada para previews.
 - Pagos: a definir más adelante.
