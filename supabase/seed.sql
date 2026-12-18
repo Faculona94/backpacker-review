@@ -1,6 +1,7 @@
 -- Seed de ejemplo (Fase 1): 1 usuario, 5 negocios ficticios, 10 reseñas.
 -- Todo es identificable para borrarlo antes del lanzamiento:
---   usuario seed@example.invalid · negocios con slug 'seed-*'.
+--   usuario seed@example.invalid · negocios con id '5eed0000-…' y nombre '… (seed)'
+--   (no usar el slug 'seed-*': hay negocios reales de Foursquare llamados "Seed …").
 -- Idempotente: se puede correr más de una vez.
 --
 -- Limpieza: supabase/scripts/purge-seed.sql (borra en cascada reseñas y
