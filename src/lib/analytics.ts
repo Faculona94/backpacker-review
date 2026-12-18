@@ -1,5 +1,8 @@
 import posthog from "posthog-js";
 
+import type { AwardId, EmploymentBasis, PayType } from "@/lib/constants";
+import type { LegitLevel } from "@/lib/legit";
+
 /**
  * Eventos de producto (PostHog). Solo se envían en production: si PostHog no se
  * inicializó (ver `src/instrumentation-client.ts`), `track` no hace nada.
@@ -20,6 +23,14 @@ export type AnalyticsEvents = {
   home_chip_click: { chip: string };
   home_feed_click: { slug: string };
   review_cta_click: { placement: "home" | "nav" | "header" };
+  /** Sin montos: solo qué se eligió y si dio por debajo del mínimo. */
+  pay_check_used: {
+    award: AwardId;
+    basis: EmploymentBasis;
+    mode: PayType;
+    below: boolean;
+  };
+  legit_check_used: { level: LegitLevel };
 };
 
 export function track<E extends keyof AnalyticsEvents>(
