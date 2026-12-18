@@ -1,4 +1,6 @@
-# BackpackerReview
+# KnowTheJob
+
+> Antes "BackpackerReview" (el repo y algunos nombres internos lo conservan).
 
 Reseñas de condiciones laborales para backpackers en Australia. Spec: @docs/SPEC.md (leer solo si la tarea lo requiere).
 

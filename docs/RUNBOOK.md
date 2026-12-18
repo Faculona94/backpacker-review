@@ -115,7 +115,7 @@ Principio: **no verificar los 242k; verificar solo lo que la gente ve** (fichas 
 - Validación Zod con los valores de `REVIEW_TAG_VALUES` (incluye nuevos). Tests: clasificación completa (todo tag tiene kind) y agregados por kind.
 - **Listo cuando:** el form muestra las dos listas; la ficha muestra top pros/cons; reseñas viejas siguen mostrando sus tags agrupados.
 
-## Rediseño UX + decisiones 2026-12-15 (8.6–8.13)
+## Rediseño UX + decisiones 2026-12-15 (8.6–8.14)
 Prototipo clickeable + investigación: https://claude.ai/artifact/8oLaJD7hDEDbVykX2eFVdR · Estudio anterior: https://claude.ai/artifact/22KYv6xxEZ6MBpzQuoDUAH
 Reglas de negocio en `docs/SPEC.md` (secciones Home, Reseña, Auto-moderación, Herramientas, Entornos). Orden sugerido: 8.12 primero si se lanza pronto (base de previews), luego 8.6 → 8.13.
 
@@ -180,6 +180,14 @@ Objetivo: valor en < 10 s aunque haya pocas reseñas. Seguir el prototipo (panta
 - Playwright contra el preview (o local con la base de previews): buscar negocio → ficha → empezar reseña sin sesión → login (usuario de test) → publicar → ver la reseña en la ficha; y Check my pay con un caso por debajo del mínimo.
 - Correr en CI en cada PR (GitHub Action).
 - **Listo cuando:** el flujo pasa en CI y falla si se rompe el form o el login.
+
+## Fase 8.14 — Rebrand a KnowTheJob
+- Reemplazar "BackpackerReview" por **KnowTheJob** en toda la UI: `SITE_NAME` en `src/lib/site.ts` (y la descripción), header/wordmark ("Know<span brand>TheJob</span>" o similar, mismo estilo que hoy), `<title>` y metadata de cada página, Open Graph, footer, textos legales (/terms, /privacy, /how-we-make-money, /report), emails de magic link y PostHog/Sentry si muestran el nombre.
+- Tagline: "Know the job before you take it." (ya es el hero).
+- Favicon/ícono nuevo simple con el wordmark (sin logo final todavía).
+- Dominio: cuando el dueño registre `knowthejob.com`, agregarlo en Vercel como dominio principal y redirigir `backpacker-review.vercel.app` → nuevo dominio; `SITE_URL` (`src/lib/site.ts`) sale de `VERCEL_PROJECT_PRODUCTION_URL`, así que sitemap y canonical se actualizan solos al cambiar el dominio de producción; actualizar a mano la URL de Supabase Auth (Site URL + Redirect URLs).
+- No cambia: nombre del repo, proyecto de Supabase, tablas ni slugs.
+- **Listo cuando:** `grep -ri "backpackerreview\|backpacker review" src` no encuentra textos visibles; el preview muestra KnowTheJob en header, títulos y OG; login por magic link funciona con el dominio nuevo.
 
 ## Fase 9 — Afiliados en /resources
 - `src/lib/partners.ts`: lista tipada de partners `{id, section, title, description, url, affiliate: boolean}`. URLs reales las completa el dueño; placeholder → la card no se muestra.
