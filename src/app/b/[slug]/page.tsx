@@ -10,7 +10,6 @@ import {
   type PublicReview,
 } from "@/components/business/review-card";
 import {
-  ClosedBanner,
   ConfirmedOpen,
   StillOpenQuestion,
 } from "@/components/business/open-status";
@@ -34,6 +33,7 @@ import {
 } from "@/lib/aggregates";
 import { getUserId } from "@/lib/auth";
 import {
+  HIDDEN_OPEN_STATUS_FILTER,
   MINIMUM_WAGE,
   RATING_LABELS,
   type OpenStatus,
@@ -54,6 +54,8 @@ const getBusiness = cache(async (slug: string) => {
       "id, slug, name, address, locality, region, category, source, open_status, last_verified_at",
     )
     .eq("slug", slug)
+    // Soft delete (Fase 8.12): cerrados → 404, también para el admin.
+    .not("open_status", "in", HIDDEN_OPEN_STATUS_FILTER)
     .maybeSingle();
   return data;
 });
@@ -201,8 +203,6 @@ async function BusinessContent({ params }: { params: Params }) {
         />
       </header>
 
-      <ClosedBanner openStatus={openStatus} />
-
       {stats.reviewCount > 0 && <Facts stats={stats} />}
       {stats.reviewCount > 0 && <Ratings stats={stats} />}
       <ProsCons tagLists={list.map((r) => r.tags)} />
@@ -247,7 +247,6 @@ async function BusinessContent({ params }: { params: Params }) {
 
       <StillOpenQuestion
         slug={business.slug}
-        openStatus={openStatus}
         signedIn={userId !== null}
         myAnswer={myAnswer}
       />

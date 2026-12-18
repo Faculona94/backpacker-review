@@ -15,9 +15,10 @@
  * Qué hace: lee los POIs de Australia abiertos (sin date_closed) de las
  * categorías útiles, hace upsert por fsq_place_id (solo reescribe las filas
  * que cambiaron; slug, status y open_status nunca se tocan), marca `closed`
- * los que Foursquare informa cerrados y tienen reseñas (Fase 8.2: la ficha
- * queda con banner) y, en un import completo, borra los negocios fsq que ya
- * no vienen abiertos en la release y no tienen reseñas.
+ * los que Foursquare informa cerrados y tienen reseñas (soft delete, Fase
+ * 8.12: se ocultan de mapa, búsqueda y ficha con sus reseñas) y, en un import
+ * completo, reabre los que FSQ había cerrado y vuelven abiertos, y borra los
+ * negocios fsq que ya no vienen abiertos en la release y no tienen reseñas.
  * Usa una tabla temporal: con Supabase, conectar por el pooler en modo
  * session (puerto 5432), no transaction (6543).
  * Al final imprime filas y tamaño de la tabla.
@@ -285,8 +286,9 @@ async function upsert(pg: Client, rows: PlaceRow[], runAt: Date) {
 
 /**
  * Cerrados según Foursquare (date_closed o flag closed/doesnt_exist) que
- * tienen reseñas → `closed` + check `fsq` (la ficha queda con banner; nada se
- * borra). Una sola vez por negocio: si admin lo reabre, el re-import no lo pisa.
+ * tienen reseñas → `closed` + check `fsq` (soft delete: se ocultan con sus
+ * reseñas; nada se borra). Solo si el último check fsq no es ya `closed`: si
+ * admin lo reabrió, el re-import no lo pisa mientras FSQ siga igual.
  * Los cerrados sin reseñas los borra el prune (nunca se mostraban).
  */
 async function markClosed(pg: Client, closedIds: string[]): Promise<number> {
@@ -301,10 +303,11 @@ async function markClosed(pg: Client, closedIds: string[]): Promise<number> {
         where b.fsq_place_id = t.fsq_place_id
           and b.open_status <> 'closed'
           and exists (select 1 from public.reviews r where r.business_id = b.id)
-          and not exists (
-            select 1 from public.business_checks c
+          and (
+            select c.result from public.business_checks c
             where c.business_id = b.id and c.source = 'fsq'
-          )
+            order by c.checked_at desc limit 1
+          ) is distinct from 'closed'
         returning b.id
       )
       insert into public.business_checks (business_id, source, result)
@@ -315,6 +318,32 @@ async function markClosed(pg: Client, closedIds: string[]): Promise<number> {
     marked += res.rowCount ?? 0;
   }
   return marked;
+}
+
+/**
+ * Reabre los `closed` cuyo cierre vino de FSQ (último check de admin/fsq =
+ * fsq closed) y que vuelven abiertos en esta release: check `fsq/open` y
+ * `unknown` (mismo resultado que decideOpenStatus en src/lib/open-status.ts).
+ * Un cierre de admin no se toca.
+ */
+async function reopen(pg: Client): Promise<number> {
+  const res = await pg.query(`
+    with reopened as (
+      update public.businesses b
+      set open_status = 'unknown', last_verified_at = null
+      where b.open_status = 'closed'
+        and exists (select 1 from fsq_seen s where s.fsq_place_id = b.fsq_place_id)
+        and (
+          select c.source || '/' || c.result from public.business_checks c
+          where c.business_id = b.id and c.source in ('fsq', 'admin')
+          order by c.checked_at desc limit 1
+        ) = 'fsq/closed'
+      returning b.id
+    )
+    insert into public.business_checks (business_id, source, result)
+    select id, 'fsq', 'open' from reopened
+  `);
+  return res.rowCount ?? 0;
 }
 
 /** Negocios fsq que ya no vienen abiertos y no tienen reseñas. */
@@ -347,8 +376,9 @@ async function main() {
     console.log(`Marked ${await markClosed(pg, closedIds)} reviewed places closed`);
 
     if (env("FSQ_PARQUET")) {
-      console.log("Local sample: prune skipped");
+      console.log("Local sample: reopen and prune skipped");
     } else {
+      console.log(`Reopened ${await reopen(pg)} places FSQ lists as open again`);
       console.log(`Pruned ${await prune(pg)} closed/removed places`);
     }
 

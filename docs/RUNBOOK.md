@@ -169,12 +169,12 @@ Objetivo: valor en < 10 s aunque haya pocas reseñas. Seguir el prototipo (panta
 - **Listo cuando:** borrar la cuenta en el preview elimina el usuario y las reseñas quedan sin `author_id` (o borradas si lo pidió); RLS sigue sin exponer autores.
 
 ## Fase 8.12 — Datos y entornos
-- **Base para previews:** rama de Supabase (o proyecto aparte) conectada a los deployments Preview de Vercel; producción solo en Production. Documentar en el README.
-- **Seed:** script/migración para borrar negocios y reseñas de prueba de producción antes del lanzamiento (el seed queda solo en la base de previews).
+- ~~**Base para previews:** rama de Supabase (o proyecto aparte) conectada a los deployments Preview de Vercel.~~ → **descartado por el dueño (2026-12-18):** previews y producción comparten la base (Branching requiere plan Pro). Documentado en el README.
+- **Seed:** script para borrar negocios y reseñas de prueba de producción antes del lanzamiento (`supabase/scripts/purge-seed.sql`; `seed.sql` queda para bases locales/nuevas).
 - **Re-import FSQ automatizado** mensual (GitHub Action o cron de Vercel).
 - **Negocios cerrados → soft delete:** ocultos de mapa, búsqueda y ficha junto con sus reseñas; si reabren, se restauran. (Reemplaza el banner "Reported closed" de la Fase 8.2.)
 - **Negocios de usuarios:** se publican solos si pasan chequeos (dirección en Australia, sin duplicado cercano por nombre + ubicación); si no, `pending`.
-- **Listo cuando:** un preview no toca la base de producción; producción sin datos "(seed)"; un negocio marcado cerrado desaparece y vuelve al reabrir.
+- **Listo cuando:** producción sin datos "(seed)"; un negocio marcado cerrado desaparece y vuelve al reabrir.
 
 ## Fase 8.13 — Tests end-to-end
 - Playwright contra el preview (o local con la base de previews): buscar negocio → ficha → empezar reseña sin sesión → login (usuario de test) → publicar → ver la reseña en la ficha; y Check my pay con un caso por debajo del mínimo.

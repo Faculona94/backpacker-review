@@ -114,7 +114,8 @@ Al enviar, una función server-side decide el `status`:
 
 ## Entornos y datos
 - **Antes del lanzamiento se borra el seed** de producción (negocios/reseñas de prueba).
-- **Base aparte para previews** (rama de Supabase o proyecto separado): los previews de Vercel nunca escriben en producción.
+- **Sin base aparte para previews** (decidido 2026-12-18; Branching de Supabase requiere plan Pro): previews y producción comparten
+  la base, así que lo que se prueba en un preview es real. Se puede retomar si el plan cambia.
 - Tests end-to-end (Playwright) del flujo de reseña además de los unitarios; los PRs los revisa y mergea el dueño.
 
 ## Monetización (sin cobrarle nunca al backpacker)

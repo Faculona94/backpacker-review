@@ -3,9 +3,9 @@
 --   usuario seed@example.invalid · negocios con slug 'seed-*'.
 -- Idempotente: se puede correr más de una vez.
 --
--- Limpieza (borra en cascada reseñas y reportes):
---   delete from public.businesses where slug like 'seed-%';
---   delete from auth.users where email = 'seed@example.invalid';
+-- Limpieza: supabase/scripts/purge-seed.sql (borra en cascada reseñas y
+-- reportes). Producción ya no tiene seed (Fase 8.12, 2026-12-18): este
+-- archivo es solo para una base local o nueva.
 
 insert into auth.users (instance_id, id, aud, role, email, created_at, updated_at,
                         raw_app_meta_data, raw_user_meta_data, is_sso_user, is_anonymous)

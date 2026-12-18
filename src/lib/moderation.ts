@@ -363,3 +363,38 @@ export const AUTHOR_DELETED = "author:deleted";
 export function isAuthorDeleted(reason: string | null): boolean {
   return (reason ?? "").split(",").includes(AUTHOR_DELETED);
 }
+
+// --- Negocios agregados por usuarios (Fase 8.12) ---------------------------
+
+/**
+ * Reglas de texto que aplican a nombre/dirección de un negocio. Sin
+ * `person_name`, `shouting` ni `spam`: muchos negocios llevan nombre de
+ * persona ("Joe's Farm") o siglas en mayúsculas.
+ */
+const BUSINESS_TEXT_CODES = ["phone", "email", "url", "abusive"] as const satisfies readonly TextIssueCode[];
+
+export type UserBusinessInput = {
+  name: string;
+  address: string | null;
+  locality: string | null;
+  /** Resultado de la RPC `business_duplicate_nearby`. */
+  duplicateNearby: boolean;
+};
+
+/**
+ * Dirección en Australia (coords dentro de AU_BOUNDS y estado válido) ya la
+ * garantiza el schema Zod. Acá: sin duplicado cercano y texto limpio →
+ * `published`; si no → `pending` para el admin.
+ */
+export function decideUserBusinessStatus(input: UserBusinessInput): {
+  status: "published" | "pending";
+  reasons: string[];
+} {
+  const text = [input.name, input.address, input.locality].filter(Boolean).join("\n");
+  const flags = textFlags(text);
+  const reasons = [
+    ...(input.duplicateNearby ? ["duplicate_nearby"] : []),
+    ...BUSINESS_TEXT_CODES.filter((c) => flags[c]).map((c) => `text:${c}`),
+  ];
+  return { status: reasons.length === 0 ? "published" : "pending", reasons };
+}

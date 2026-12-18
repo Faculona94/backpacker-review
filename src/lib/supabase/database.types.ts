@@ -383,6 +383,16 @@ export type Database = {
       }
     }
     Functions: {
+      business_duplicate_nearby: {
+        Args: {
+          min_similarity?: number
+          p_lat: number
+          p_lng: number
+          p_name: string
+          radius_m?: number
+        }
+        Returns: boolean
+      }
       businesses_in_bbox: {
         Args: {
           max_lat: number

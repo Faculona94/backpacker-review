@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { requireUser } from "@/lib/auth";
+import { HIDDEN_OPEN_STATUS_FILTER } from "@/lib/constants";
 import { refreshOpenStatus } from "@/lib/curation";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -27,9 +28,10 @@ export async function answerOpen(slug: string, formData: FormData) {
     .select("id, open_status")
     .eq("slug", parsed.data.slug)
     .eq("status", "published")
+    .not("open_status", "in", HIDDEN_OPEN_STATUS_FILTER)
     .maybeSingle();
-  // Cerrado por admin/FSQ: la comunidad ya no lo cambia.
-  if (!business || business.open_status === "closed") return;
+  // Oculto (likely_closed/closed): solo admin o FSQ lo reabren.
+  if (!business) return;
 
   const { error } = await admin.from("business_checks").upsert(
     {

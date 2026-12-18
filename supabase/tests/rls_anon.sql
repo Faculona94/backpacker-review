@@ -1,4 +1,5 @@
--- Test rápido de RLS/grants para el rol anon (Fase 8.1; curaduría Fase 8.2).
+-- Test rápido de RLS/grants para el rol anon (Fase 8.1; curaduría Fase 8.2;
+-- soft delete de cerrados Fase 8.12).
 -- Correr como postgres (SQL editor o MCP execute_sql). Inserta un negocio
 -- `pending` y uno `likely_closed` de prueba y todo termina en rollback (no deja nada). Si algo falla,
 -- corta con "FAIL: ..."; si pasa, devuelve una fila con 'ok'.
@@ -10,6 +11,7 @@ declare
   hidden_reviews int;
   n int;
   slugs text[];
+  closed_id uuid;
 begin
   -- Negocio pending de prueba (en el medio del desierto, nombre único).
   insert into public.businesses (slug, name, category, location, source, status)
@@ -21,6 +23,15 @@ begin
   values ('rls-test-closed-zqx', 'Zqxrls Closed Farm', 'farm',
           extensions.st_setsrid(extensions.st_makepoint(133.0002, -25.0002), 4326)::extensions.geography,
           'user', 'published', 'likely_closed');
+  -- Reseña publicada de ese negocio: soft delete → anon tampoco la ve.
+  insert into public.reviews (business_id, author_id, role, employment_type, pay_type,
+    hourly_rate, got_payslip, cash_no_receipt, unpaid_trial, counts_88_days,
+    rating_pay, rating_conditions, rating_treatment, status)
+  select b.id, p.id, 'other', 'current', 'hourly', 30, true, false, false, 'na', 3, 3, 3, 'published'
+  from public.businesses b, (select id from public.profiles limit 1) p
+  where b.slug = 'rls-test-closed-zqx'
+  returning business_id into closed_id;
+  if closed_id is null then raise exception 'FAIL: no se pudo crear la reseña de prueba'; end if;
 
   -- Filas no públicas que anon NO debe ver (como postgres, para saber que el test prueba algo).
   select count(*) into hidden_businesses from public.businesses where status <> 'published';
@@ -65,6 +76,11 @@ begin
   -- Filas no publicadas.
   select count(*) into n from public.businesses where status <> 'published';
   if n > 0 then raise exception 'FAIL: anon ve % negocios no publicados', n; end if;
+  -- Soft delete (Fase 8.12): cerrados y sus reseñas, ocultos.
+  select count(*) into n from public.businesses where open_status in ('likely_closed', 'closed');
+  if n > 0 then raise exception 'FAIL: anon ve % negocios cerrados', n; end if;
+  select count(*) into n from public.reviews r where r.business_id = closed_id;
+  if n > 0 then raise exception 'FAIL: anon ve % reseñas de negocios cerrados', n; end if;
   select count(*) into n from public.reviews where status <> 'published';
   if n > 0 then raise exception 'FAIL: anon ve % reseñas no publicadas', n; end if;
 
@@ -77,6 +93,11 @@ begin
   begin
     perform private.is_admin();
     raise exception 'FAIL: anon ejecuta private.is_admin';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.business_duplicate_nearby('x', 133, -25);
+    raise exception 'FAIL: anon ejecuta business_duplicate_nearby';
   exception when insufficient_privilege then null;
   end;
 

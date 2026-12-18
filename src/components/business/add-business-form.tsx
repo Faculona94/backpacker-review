@@ -26,9 +26,23 @@ export function AddBusinessForm({ lat, lng }: { lat: number; lng: number }) {
           role="status"
           className="rounded-2xl border border-border bg-good-soft p-4 text-sm text-good"
         >
-          <p className="font-semibold">Thanks! Business sent.</p>
-          <p>We&apos;ll check it and add it to the map soon.</p>
+          {state.published ? (
+            <>
+              <p className="font-semibold">Thanks! It&apos;s on the map.</p>
+              <p>Anyone can find and review it now.</p>
+            </>
+          ) : (
+            <>
+              <p className="font-semibold">Thanks! Business sent.</p>
+              <p>We&apos;ll check it and add it to the map soon.</p>
+            </>
+          )}
         </div>
+        {state.published && (
+          <Button asChild className="w-full">
+            <Link href={`/b/${state.slug}`}>See the business</Link>
+          </Button>
+        )}
         <Button asChild variant="outline" className="w-full">
           <Link href="/map">Back to the map</Link>
         </Button>

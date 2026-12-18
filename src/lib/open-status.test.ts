@@ -82,4 +82,37 @@ describe("decideOpenStatus", () => {
     const d = decideOpenStatus([vote("b", false, 4), vote("c", true, 5), vote("a", false, 3)]);
     assert.equal(d.openStatus, "open");
   });
+
+  it("FSQ open after FSQ closed reopens as unknown and ignores older signals", () => {
+    const d = decideOpenStatus([
+      vote("a", true, 1),
+      vote("b", false, 1),
+      check("fsq", "closed", 2),
+      check("fsq", "open", 3),
+    ]);
+    assert.deepEqual(d, { openStatus: "unknown", lastVerifiedAt: null });
+  });
+
+  it("community votes count again after an FSQ reopen", () => {
+    const d = decideOpenStatus([
+      check("fsq", "closed", 2),
+      check("fsq", "open", 3),
+      vote("a", true, 4),
+    ]);
+    assert.deepEqual(d, { openStatus: "open", lastVerifiedAt: at(4) });
+  });
+
+  it("admin closed after an FSQ reopen wins", () => {
+    const d = decideOpenStatus([
+      check("fsq", "closed", 2),
+      check("fsq", "open", 3),
+      check("admin", "closed", 4),
+    ]);
+    assert.equal(d.openStatus, "closed");
+  });
+
+  it("admin open overrides an FSQ closed", () => {
+    const d = decideOpenStatus([check("fsq", "closed", 2), check("admin", "open", 3)]);
+    assert.deepEqual(d, { openStatus: "open", lastVerifiedAt: at(3) });
+  });
 });
