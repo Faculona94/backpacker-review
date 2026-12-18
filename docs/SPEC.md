@@ -1,6 +1,6 @@
-# SPEC — BackpackerReview (MVP)
+# SPEC — KnowTheJob (MVP)
 
-> Nombre provisorio: "BackpackerReview" no es el nombre final (marca y dominio a definir).
+> Nombre: **KnowTheJob** (decidido 2026-12-18; antes "BackpackerReview"). Dominio: `knowthejob.com` (a registrar por el dueño).
 > Última actualización de decisiones: 2026-12-15 (ver "Decisiones 2026-12-15" al final).
 
 ## Problema
@@ -127,7 +127,8 @@ Respuestas del empleador, job board, verificación por payslip, app nativa, noti
 tracker de 88 días, multi-país, i18n (MVP solo en inglés).
 
 ## Lanzamiento
-- **Pilotos:** Margaret River (WA) y Byron Bay (NSW), con hostels concretos para QR. El mapa cubre toda Australia.
+- **Pilotos:** Margaret River (WA) y Byron Bay (NSW). El mapa cubre toda Australia.
+- **Captación:** grupos de Facebook/WhatsApp/Telegram de las zonas piloto (herramientas primero, pedido de reportes después), red propia, botón compartir de la app y SEO. **Sin** QR ni acciones presenciales en hostels (descartado 2026-12-18).
 - **Métrica de éxito MVP:** 50 reseñas publicadas en el primer mes, concentradas en las regiones piloto.
 
 ## Fases
@@ -153,4 +154,8 @@ Etapa 2 (post-MVP): ver `docs/RUNBOOK.md`.
 - Soft delete de negocios cerrados; negocios de usuarios se auto-publican si pasan chequeos.
 - Borrar seed antes de lanzar; base separada para previews; tests e2e.
 - Pilotos Margaret River y Byron Bay; solo inglés; sin "Watch this place".
+
+## Decisiones 2026-12-18
+- Nombre: **KnowTheJob** (rebrand en la Fase 8.14).
+- Sin QR ni acciones presenciales en hostels para el lanzamiento.
 - Pagos: a definir más adelante.
