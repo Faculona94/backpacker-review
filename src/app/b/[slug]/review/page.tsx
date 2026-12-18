@@ -12,6 +12,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { PageSpinner } from "@/components/ui/spinner";
 import { requireUser } from "@/lib/auth";
+import { HIDDEN_OPEN_STATUS_FILTER } from "@/lib/constants";
 import { reasonMessages } from "@/lib/moderation";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -40,6 +41,7 @@ async function ReviewContent({ params }: { params: Params }) {
     .from("businesses")
     .select("id, slug, name")
     .eq("slug", slug)
+    .not("open_status", "in", HIDDEN_OPEN_STATUS_FILTER)
     .maybeSingle();
   if (!business) notFound();
 

@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 
 import { getUserId } from "@/lib/auth";
+import { HIDDEN_OPEN_STATUS_FILTER } from "@/lib/constants";
 import { decideStatus, reasonMessages } from "@/lib/moderation";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -53,6 +54,7 @@ export async function saveReview(
     .from("businesses")
     .select("id, slug")
     .eq("slug", typeof slug === "string" ? slug : "")
+    .not("open_status", "in", HIDDEN_OPEN_STATUS_FILTER)
     .maybeSingle();
   if (!business) {
     return {

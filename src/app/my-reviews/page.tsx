@@ -111,7 +111,10 @@ async function MyReviewsList() {
                     {r.businesses.name}
                   </Link>
                 ) : (
-                  <span className="text-sm font-bold">Business</span>
+                  // Negocio cerrado (soft delete): RLS no lo devuelve.
+                  <span className="text-sm font-bold">
+                    This place is no longer listed
+                  </span>
                 )}
                 <span className="text-xs font-medium text-muted-foreground">
                   {roleLabel.get(r.role) ?? "Other"} ·{" "}

@@ -44,8 +44,8 @@ async function NewBusinessContent({
       <div className="flex flex-col gap-2">
         <h1 className="text-2xl leading-[30px] font-bold">Add a business</h1>
         <p className="text-base text-muted-foreground">
-          We&apos;ll check it before it shows up on the map. Once it&apos;s
-          added, anyone can review it.
+          If it isn&apos;t already listed, it shows up on the map right away
+          and anyone can review it.
         </p>
       </div>
       {coords.success ? (

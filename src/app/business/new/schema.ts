@@ -31,4 +31,5 @@ export const newBusinessSchema = coordsSchema.extend({
 export type NewBusinessState =
   | { status: "idle" }
   | { status: "error"; message: string }
-  | { status: "done" };
+  | { status: "done"; published: true; slug: string }
+  | { status: "done"; published: false };

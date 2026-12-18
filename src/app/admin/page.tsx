@@ -11,6 +11,7 @@ import { SubmitButton } from "@/components/ui/submit-button";
 import { PageSpinner } from "@/components/ui/spinner";
 import { requireAdmin } from "@/lib/auth";
 import {
+  HIDDEN_OPEN_STATUSES,
   LISTING_REPORT_REASONS,
   REPORT_AUTO_REMOVE_DAYS,
   REPORT_REASONS,
@@ -107,9 +108,11 @@ async function loadQueues() {
     admin
       .from("businesses")
       .select(
-        "id, slug, name, address, locality, region, category, fsq_date_refreshed, business_checks (source, result)",
+        "id, slug, name, address, locality, region, category, open_status, fsq_date_refreshed, business_checks (source, result, checked_at)",
       )
-      .eq("open_status", "likely_closed")
+      // Soft delete (Fase 8.12): ocultos al público; acá se reabren.
+      .in("open_status", [...HIDDEN_OPEN_STATUSES])
+      .order("open_status", { ascending: false })
       .order("name", { ascending: true }),
     admin
       .from("listings")
@@ -154,8 +157,13 @@ async function loadQueues() {
     businesses: businesses.data ?? [],
     likelyClosed: (likelyClosed.data ?? []).map((b) => {
       const checks = b.business_checks;
+      const closedBy = checks
+        .filter((c) => c.source !== "community" && c.result === "closed")
+        .sort((x, y) => y.checked_at.localeCompare(x.checked_at))[0]?.source;
       return {
         ...b,
+        closed: b.open_status === "closed",
+        closedBy: closedBy === "fsq" ? "Foursquare" : "admin",
         noVotes: checks.filter(
           (c) => c.source === "community" && c.result === "closed",
         ).length,
@@ -327,9 +335,9 @@ async function Queues() {
       </Queue>
 
       <Queue
-        title="Likely closed"
+        title="Closed (hidden)"
         count={likelyClosed.length}
-        empty="No businesses reported closed."
+        empty="No businesses reported or marked closed."
       >
         {likelyClosed.map((b) => (
           <li
@@ -340,28 +348,27 @@ async function Queues() {
               <p className="text-xs font-semibold tracking-[0.06em] text-muted-foreground uppercase">
                 {placeMeta(b)}
               </p>
-              <Link
-                href={`/b/${b.slug}`}
-                className="text-base font-bold text-brand-strong hover:underline"
-              >
-                {b.name}
-              </Link>
+              {/* La ficha da 404 mientras esté oculto (soft delete). */}
+              <p className="text-base font-bold">{b.name}</p>
               {b.address && (
                 <p className="text-sm text-muted-foreground">{b.address}</p>
               )}
               <p className="text-xs font-medium text-muted-foreground">
+                {b.closed ? `Closed by ${b.closedBy} · ` : "Likely closed · "}
                 {b.noVotes} said closed · {b.yesVotes} said open
                 {b.fsq_date_refreshed &&
                   ` · Foursquare data from ${dateFormat.format(new Date(b.fsq_date_refreshed))}`}
               </p>
             </div>
             <Actions>
-              <form action={curateBusiness.bind(null, b.id, "closed")}>
-                <SubmitButton className="w-full">Mark closed</SubmitButton>
-              </form>
+              {!b.closed && (
+                <form action={curateBusiness.bind(null, b.id, "closed")}>
+                  <SubmitButton className="w-full">Mark closed</SubmitButton>
+                </form>
+              )}
               <form action={curateBusiness.bind(null, b.id, "open")}>
                 <SubmitButton variant="outline" className="w-full">
-                  Still open
+                  {b.closed ? "Reopen" : "Still open"}
                 </SubmitButton>
               </form>
             </Actions>

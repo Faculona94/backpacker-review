@@ -169,7 +169,7 @@ Objetivo: valor en < 10 s aunque haya pocas reseñas. Seguir el prototipo (panta
 - **Listo cuando:** borrar la cuenta en el preview elimina el usuario y las reseñas quedan sin `author_id` (o borradas si lo pidió); RLS sigue sin exponer autores.
 
 ## Fase 8.12 — Datos y entornos
-- **Seed:** script para borrar negocios y reseñas de prueba de producción antes del lanzamiento (se corre a mano cuando el dueño lo decida, no en el deploy).
+- **Seed:** script para borrar negocios y reseñas de prueba de producción antes del lanzamiento (se corre a mano cuando el dueño lo decida, no en el deploy): `supabase/scripts/purge-seed.sql` (corrido en producción el 2026-12-18).
 - **Re-import FSQ automatizado** mensual (GitHub Action o cron de Vercel).
 - **Negocios cerrados → soft delete:** ocultos de mapa, búsqueda y ficha junto con sus reseñas; si reabren, se restauran. (Reemplaza el banner "Reported closed" de la Fase 8.2.)
 - **Negocios de usuarios:** se publican solos si pasan chequeos (dirección en Australia, sin duplicado cercano por nombre + ubicación); si no, `pending`.

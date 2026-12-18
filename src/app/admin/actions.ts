@@ -114,8 +114,9 @@ export async function moderateBusiness(
 }
 
 /**
- * Cola "Likely closed": admin confirma cerrado (final para la comunidad) o
- * abierto (reinicia el conteo de "No"). Queda como check `admin`; nada se borra.
+ * Cola "Closed (hidden)": admin confirma cerrado (final para la comunidad) o
+ * abierto/reabre (reinicia el conteo de "No" y vuelve a mostrar ficha y
+ * reseñas). Queda como check `admin`; nada se borra (soft delete, Fase 8.12).
  */
 export async function curateBusiness(
   businessId: string,
@@ -141,4 +142,5 @@ export async function curateBusiness(
 
   revalidatePath("/admin");
   revalidatePath(`/b/${business.slug}`);
+  revalidatePath("/sitemap.xml");
 }

@@ -1,4 +1,4 @@
-import { Check, X } from "lucide-react";
+import { Check } from "lucide-react";
 import Link from "next/link";
 
 import { answerOpen } from "@/app/b/[slug]/actions";
@@ -29,41 +29,19 @@ export function ConfirmedOpen({
   );
 }
 
-/** Banner de la ficha cuando el negocio figura cerrado. */
-export function ClosedBanner({ openStatus }: { openStatus: OpenStatus }) {
-  if (openStatus !== "likely_closed" && openStatus !== "closed") return null;
-  const closed = openStatus === "closed";
-  return (
-    <div role="status" className="flex flex-col gap-1 rounded-2xl bg-bad-soft p-4 text-bad">
-      <p className="inline-flex items-center gap-1 text-sm font-semibold">
-        <X strokeWidth={2.5} className="size-4" aria-hidden="true" />
-        {closed ? "Closed" : "Reported closed"}
-      </p>
-      <p className="text-sm">
-        {closed
-          ? "This place is listed as closed. Reviews are kept for reference."
-          : "People say this place has closed. Still open? Let us know below."}
-      </p>
-    </div>
-  );
-}
-
 /**
  * Pregunta de 1 toque, discreta (línea gris al pie de la ficha). Requiere
  * login (2 "No" de usuarios distintos ocultan el negocio).
  */
 export function StillOpenQuestion({
   slug,
-  openStatus,
   signedIn,
   myAnswer,
 }: {
   slug: string;
-  openStatus: OpenStatus;
   signedIn: boolean;
   myAnswer: "yes" | "no" | null;
 }) {
-  if (openStatus === "closed") return null;
   return (
     <section
       aria-labelledby="still-open-label"

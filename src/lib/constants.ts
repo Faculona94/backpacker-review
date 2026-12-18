@@ -140,11 +140,15 @@ export type BusinessStatus = (typeof BUSINESS_STATUSES)[number];
 
 /**
  * Resumen de las señales de cierre (Fase 8.2), lo decide `src/lib/open-status.ts`.
- * `likely_closed` y `closed` se ocultan de mapa y búsqueda; la ficha sigue
- * accesible con banner. Nada se borra.
+ * `likely_closed` y `closed` son soft delete (Fase 8.12): RLS los oculta de
+ * mapa, búsqueda y ficha junto con sus reseñas. Nada se borra; al reabrir
+ * (admin o re-import FSQ) vuelve todo.
  */
 export const OPEN_STATUSES = ["open", "unknown", "likely_closed", "closed"] as const;
 export type OpenStatus = (typeof OPEN_STATUSES)[number];
+export const HIDDEN_OPEN_STATUSES = ["likely_closed", "closed"] as const satisfies readonly OpenStatus[];
+/** Filtro PostgREST para `.not("open_status", "in", …)` (también lo aplica RLS; acá cubre al admin). */
+export const HIDDEN_OPEN_STATUS_FILTER = `(${HIDDEN_OPEN_STATUSES.join(",")})`;
 
 /** Origen de cada fila de `business_checks`. */
 export const CHECK_SOURCES = ["community", "fsq", "admin"] as const;
@@ -184,6 +188,14 @@ export const AU_STATES = [
 ] as const satisfies readonly Option<string>[];
 export type AuState = (typeof AU_STATES)[number]["value"];
 export const AU_STATE_VALUES = values(AU_STATES);
+
+/**
+ * Alta de negocios por usuarios (Fase 8.12): se publica solo si no hay otro
+ * negocio a <= este radio con nombre parecido (pg_trgm word_similarity).
+ * Si lo hay, queda `pending` para el admin.
+ */
+export const USER_BUSINESS_DUPLICATE_RADIUS_M = 150;
+export const USER_BUSINESS_DUPLICATE_SIMILARITY = 0.5;
 
 /** Mismo recorte que el import de Foursquare (lng/lat). */
 export const AU_BOUNDS = {

@@ -7,6 +7,7 @@ import {
   checkCommentText,
   checkListingText,
   decideListingStatus,
+  decideUserBusinessStatus,
   isAuthorDeleted,
   decideStatus,
   listingReasonMessages,
@@ -256,5 +257,32 @@ describe("decideListingStatus", () => {
     assert.equal(messages.length, 2);
     assert.match(messages[0]!, /Contact field/);
     assert.doesNotMatch(messages[1]!, /24/);
+  });
+});
+
+describe("decideUserBusinessStatus", () => {
+  const base = { name: "Sunny Acres Farm", address: "12 Example Rd", locality: "Bundaberg", duplicateNearby: false };
+
+  it("publishes a clean business with no duplicate nearby", () => {
+    assert.deepEqual(decideUserBusinessStatus(base), { status: "published", reasons: [] });
+  });
+
+  it("keeps names of people and acronyms (common in business names)", () => {
+    const d = decideUserBusinessStatus({ ...base, name: "Joe Smith's Farm", address: null, locality: null });
+    assert.equal(d.status, "published");
+    assert.equal(decideUserBusinessStatus({ ...base, name: "KFC" }).status, "published");
+  });
+
+  it("holds a possible duplicate", () => {
+    assert.deepEqual(decideUserBusinessStatus({ ...base, duplicateNearby: true }), {
+      status: "pending",
+      reasons: ["duplicate_nearby"],
+    });
+  });
+
+  it("holds contact details or insults in the text", () => {
+    assert.deepEqual(decideUserBusinessStatus({ ...base, name: "Call 0412 345 678" }).reasons, ["text:phone"]);
+    assert.deepEqual(decideUserBusinessStatus({ ...base, address: "www.example.com" }).reasons, ["text:url"]);
+    assert.deepEqual(decideUserBusinessStatus({ ...base, name: "Stupid Farm" }).reasons, ["text:abusive"]);
   });
 });
