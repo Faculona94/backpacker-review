@@ -117,7 +117,7 @@ Principio: **no verificar los 242k; verificar solo lo que la gente ve** (fichas 
 
 ## Rediseño UX + decisiones 2026-12-15 (8.6–8.14)
 Prototipo clickeable + investigación: https://claude.ai/artifact/8oLaJD7hDEDbVykX2eFVdR · Estudio anterior: https://claude.ai/artifact/22KYv6xxEZ6MBpzQuoDUAH
-Reglas de negocio en `docs/SPEC.md` (secciones Home, Reseña, Auto-moderación, Herramientas, Entornos). Orden sugerido: 8.12 primero si se lanza pronto (base de previews), luego 8.6 → 8.13.
+Reglas de negocio en `docs/SPEC.md` (secciones Home, Reseña, Auto-moderación, Herramientas, Entornos). Orden sugerido: 8.12, luego 8.6 → 8.14.
 
 ## Fase 8.6 — Home nueva (utilidad primero)
 Objetivo: valor en < 10 s aunque haya pocas reseñas. Seguir el prototipo (pantalla Home), salvo la pregunta "Doing your 88 days?", que **no va**.
@@ -169,15 +169,14 @@ Objetivo: valor en < 10 s aunque haya pocas reseñas. Seguir el prototipo (panta
 - **Listo cuando:** borrar la cuenta en el preview elimina el usuario y las reseñas quedan sin `author_id` (o borradas si lo pidió); RLS sigue sin exponer autores.
 
 ## Fase 8.12 — Datos y entornos
-- **Base para previews:** rama de Supabase (o proyecto aparte) conectada a los deployments Preview de Vercel; producción solo en Production. Documentar en el README.
-- **Seed:** script/migración para borrar negocios y reseñas de prueba de producción antes del lanzamiento (el seed queda solo en la base de previews).
+- **Seed:** script para borrar negocios y reseñas de prueba de producción antes del lanzamiento (se corre a mano cuando el dueño lo decida, no en el deploy).
 - **Re-import FSQ automatizado** mensual (GitHub Action o cron de Vercel).
 - **Negocios cerrados → soft delete:** ocultos de mapa, búsqueda y ficha junto con sus reseñas; si reabren, se restauran. (Reemplaza el banner "Reported closed" de la Fase 8.2.)
 - **Negocios de usuarios:** se publican solos si pasan chequeos (dirección en Australia, sin duplicado cercano por nombre + ubicación); si no, `pending`.
-- **Listo cuando:** un preview no toca la base de producción; producción sin datos "(seed)"; un negocio marcado cerrado desaparece y vuelve al reabrir.
+- **Listo cuando:** el script de limpieza del seed existe y está documentado; un negocio marcado cerrado desaparece y vuelve al reabrir; el re-import corre solo.
 
 ## Fase 8.13 — Tests end-to-end
-- Playwright contra el preview (o local con la base de previews): buscar negocio → ficha → empezar reseña sin sesión → login (usuario de test) → publicar → ver la reseña en la ficha; y Check my pay con un caso por debajo del mínimo.
+- Playwright contra el preview (usa la base de producción: el test crea sus datos con un usuario de test y **los borra al terminar**): buscar negocio → ficha → empezar reseña sin sesión → login (usuario de test) → publicar → ver la reseña en la ficha; y Check my pay con un caso por debajo del mínimo.
 - Correr en CI en cada PR (GitHub Action).
 - **Listo cuando:** el flujo pasa en CI y falla si se rompe el form o el login.
 
