@@ -57,6 +57,144 @@ export const MINIMUM_WAGE = {
   source: "https://www.fairwork.gov.au/pay-and-wages/minimum-wages",
 } as const;
 
+/**
+ * Mínimos por award para "Check my pay" (`/pay`), AUD por hora, adultos.
+ * `base` = full-time / part-time del nivel de entrada (Horticulture L1,
+ * Hospitality Introductory, Pastoral FLH1): el piso legal, para no marcar como
+ * ilegal una paga que no lo es. `next` = nivel siguiente (L2 / Hospitality L1 /
+ * FLH2), al que pasa la mayoría tras los primeros meses; se muestra como nota.
+ * `casual` = con 25% de casual loading, redondeado al centavo como en la pay
+ * guide. Fuente: Annual Wage Review 2026 ([2026] FWCFB 3500, +4,75%).
+ * Actualizar cada 1 de julio. `national` ("Not sure") = National Minimum Wage.
+ */
+const ENTRY_LEVEL_2026 = {
+  base: 25.74,
+  casual: 32.18,
+  next: { base: 26.44, casual: 33.05 },
+} as const;
+
+export const AWARD_RATES = {
+  effectiveFrom: "2026-07-01",
+  source: "https://www.fairwork.gov.au/pay-and-wages/minimum-wages",
+  awards: {
+    horticulture: {
+      label: "Farm (Horticulture)",
+      name: "Horticulture Award",
+      ...ENTRY_LEVEL_2026,
+      source:
+        "https://www.fairwork.gov.au/ArticleDocuments/872/horticulture-award-ma000028-pay-guide.pdf",
+    },
+    hospitality: {
+      label: "Hospitality",
+      name: "Hospitality Award",
+      ...ENTRY_LEVEL_2026,
+      source:
+        "https://www.fairwork.gov.au/ArticleDocuments/872/hospitality-industry-general-award-ma000009-pay-guide.pdf",
+    },
+    pastoral: {
+      label: "Livestock (Pastoral)",
+      name: "Pastoral Award",
+      ...ENTRY_LEVEL_2026,
+      source:
+        "https://www.fairwork.gov.au/ArticleDocuments/872/pastoral-award-ma000035-pay-guide.pdf",
+    },
+    national: {
+      label: "Not sure",
+      name: "National Minimum Wage",
+      base: MINIMUM_WAGE.base,
+      casual: MINIMUM_WAGE.casual,
+      source: MINIMUM_WAGE.source,
+    },
+  },
+} as const;
+export type AwardId = keyof typeof AWARD_RATES.awards;
+export const AWARD_IDS = Object.keys(AWARD_RATES.awards) as [AwardId, ...AwardId[]];
+
+/**
+ * Red flags de "Is it legit?" (`/legit`). `high`: alcanza una sola para "High
+ * risk". `reportedAs`: cómo se describe cuando ya lo reportaron reseñas
+ * publicadas (ver `reportedFlags` en `src/lib/legit.ts`); sin él, el flag no
+ * se puede cruzar con reseñas.
+ */
+export const LEGIT_FLAGS = [
+  {
+    value: "placement_fee",
+    label: "They want you to pay for the job or a 'placement fee'",
+    why: "An employer can't make you pay to get or keep a job.",
+    severity: "high",
+    url: "https://www.fairwork.gov.au/pay-and-wages/deductions-from-pay",
+    question: "Is there any fee or cost to start this job?",
+  },
+  {
+    value: "cash_no_payslip",
+    label: "Cash only, no payslip",
+    why: "You must get a payslip within 1 working day of pay day, with tax and super paid.",
+    severity: "high",
+    url: "https://www.fairwork.gov.au/pay-and-wages/paying-wages/pay-slips",
+    question: "Will I get a payslip every pay day, and is super paid?",
+    reportedAs: "cash only or no payslip",
+  },
+  {
+    value: "below_minimum",
+    label: "The pay is below the minimum wage",
+    why: "Everyone gets at least the award minimum, piece workers on farms too.",
+    severity: "high",
+    url: "https://www.fairwork.gov.au/pay-and-wages/minimum-wages",
+    question: "What's the hourly rate before tax, and which award applies?",
+    reportedAs: "below minimum wage",
+  },
+  {
+    value: "keeps_passport",
+    label: "They want to keep your passport",
+    why: "No employer can hold your passport or visa documents.",
+    severity: "high",
+    url: "https://www.fairwork.gov.au/find-help-for/visa-holders-and-migrants",
+    question: "Do you need to keep any of my documents?",
+  },
+  {
+    value: "unpaid_trial",
+    label: "Trial longer than a few hours, unpaid",
+    why: "An unpaid trial must be short and only to show your skills. Real work is paid.",
+    severity: "medium",
+    url: "https://www.fairwork.gov.au/pay-and-wages/unpaid-work/unpaid-trials",
+    question: "Is the trial paid, and how long is it?",
+    reportedAs: "unpaid trial",
+  },
+  {
+    value: "rent_deducted",
+    label: "Rent taken from your pay without a written agreement",
+    why: "Deductions from your pay need your written OK and must be reasonable.",
+    severity: "medium",
+    url: "https://www.fairwork.gov.au/pay-and-wages/deductions-from-pay",
+    question: "Can I see the rent and how it's paid in writing?",
+    reportedAs: "rent deducted from pay",
+  },
+  {
+    value: "no_88_days_proof",
+    label: "They won't confirm the 88 days in writing",
+    why: "Only specified work in eligible postcodes counts. Keep payslips as proof.",
+    severity: "medium",
+    url: "https://immi.homeaffairs.gov.au/visas/getting-a-visa/visa-listing/work-holiday-417/specified-work",
+    question: "Can you confirm in writing that this job counts for the 88 days, with the postcode?",
+    reportedAs: "didn't count for 88 days",
+  },
+  {
+    value: "piece_rate_no_agreement",
+    label: "Piece rate with no written agreement",
+    why: "Piece rates need a written agreement, and you still get at least the hourly minimum.",
+    severity: "medium",
+    url: "https://horticulture.fairwork.gov.au/pay-and-piece-rates",
+    question: "Can I have the piece rate agreement in writing before I start?",
+  },
+] as const satisfies readonly (Option<string> & {
+  readonly why: string;
+  readonly severity: "high" | "medium";
+  readonly url: string;
+  readonly question: string;
+  readonly reportedAs?: string;
+})[];
+export type LegitFlag = (typeof LEGIT_FLAGS)[number]["value"];
+
 export const PAY_TYPES = [
   { value: "hourly", label: "Hourly rate" },
   { value: "piece", label: "Piece rate" },

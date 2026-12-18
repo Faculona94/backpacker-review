@@ -25,17 +25,23 @@ const DEBOUNCE_MS = 200;
 
 /**
  * `target`: a dónde lleva elegir un resultado. "business" abre la ficha;
- * "review" va directo al formulario (flujo "Write a review" desde la home/nav).
+ * "review" va directo al formulario (flujo "Write a review" desde la home/nav);
+ * "legit" cruza el checklist de `/legit` con las reseñas del negocio.
  */
+const HREF: Record<"business" | "review" | "legit", (slug: string) => string> = {
+  business: (slug) => `/b/${slug}`,
+  review: (slug) => `/b/${slug}/review`,
+  legit: (slug) => `/legit?b=${encodeURIComponent(slug)}`,
+};
+
 export function BusinessSearch({
   target = "business",
   autoFocus = false,
 }: {
-  target?: "business" | "review";
+  target?: keyof typeof HREF;
   autoFocus?: boolean;
 } = {}) {
-  const hrefFor = (slug: string) =>
-    target === "review" ? `/b/${slug}/review` : `/b/${slug}`;
+  const hrefFor = HREF[target];
   const router = useRouter();
   const listId = useId();
   const [query, setQuery] = useState("");

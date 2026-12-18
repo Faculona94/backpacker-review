@@ -275,7 +275,7 @@ function Facts({ stats }: { stats: ReviewStats }) {
             {hourlyRate(MINIMUM_WAGE.base)}, casual{" "}
             {hourlyRate(MINIMUM_WAGE.casual)}).{" "}
             <Link
-              href="/resources"
+              href="/pay"
               className="font-semibold text-brand-strong underline-offset-4 hover:underline"
             >
               Check your pay

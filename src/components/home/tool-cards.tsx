@@ -2,9 +2,8 @@ import { ArrowRight, Calculator, ShieldAlert } from "lucide-react";
 
 import { TrackedLink } from "@/components/analytics/tracked-link";
 
-/** `/pay` y `/legit` llegan en la Fase 8.7; hasta entonces, `/resources`. */
-const PAY_HREF = "/resources";
-const LEGIT_HREF = "/resources";
+const PAY_HREF = "/pay";
+const LEGIT_HREF = "/legit";
 
 const cardClass =
   "flex min-h-[132px] flex-col gap-1.5 rounded-2xl p-4 outline-none transition active:scale-[0.98] focus-visible:ring-[3px] focus-visible:ring-ring/50";
