@@ -1,6 +1,7 @@
 import {
   LogOut,
   MessageSquareText,
+  Plus,
   ShieldCheck,
   type LucideIcon,
 } from "lucide-react";
@@ -8,6 +9,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { signOut } from "@/app/login/actions";
+import { TrackedLink } from "@/components/analytics/tracked-link";
 import { Button } from "@/components/ui/button";
 import { getUserId } from "@/lib/auth";
 import { getSupabaseEnv } from "@/lib/supabase/env";
@@ -17,7 +19,7 @@ import { cn } from "@/lib/utils";
 export function SiteHeader() {
   return (
     <header className="border-b border-border bg-card">
-      <div className="mx-auto flex h-14 w-full max-w-3xl items-center justify-between px-4">
+      <div className="mx-auto flex h-14 w-full max-w-3xl items-center justify-between px-4 lg:max-w-6xl">
         <div className="flex items-center gap-4">
           <Link
             href="/"
@@ -35,9 +37,29 @@ export function SiteHeader() {
             </Button>
           </nav>
         </div>
-        <Suspense fallback={<div className="h-9 w-20" />}>
-          <AuthButton />
-        </Suspense>
+        <div className="flex items-center gap-2">
+          {/* En mobile el CTA es el botón central de la barra inferior. */}
+          {/* Entre sm y lg, solo ícono: con las acciones de admin no entra el texto. */}
+          <Button
+            asChild
+            variant="outline"
+            size="sm"
+            className="max-sm:hidden max-lg:size-9 max-lg:px-0"
+          >
+            <TrackedLink
+              href="/review/new"
+              event="review_cta_click"
+              properties={{ placement: "header" }}
+              aria-label="Write a review"
+            >
+              <Plus strokeWidth={2} aria-hidden="true" />
+              <span className="max-lg:sr-only">Write a review</span>
+            </TrackedLink>
+          </Button>
+          <Suspense fallback={<div className="h-9 w-20" />}>
+            <AuthButton />
+          </Suspense>
+        </div>
       </div>
     </header>
   );

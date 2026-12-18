@@ -205,6 +205,47 @@ export const AU_BOUNDS = {
   maxLat: -9.0,
 } as const;
 
+// --- Home: regiones piloto -------------------------------------------------
+
+/**
+ * Regiones de "This month in <región>" (Fase 8.6). Cuentan las reseñas de
+ * negocios a <= `radiusM` del centro; el mes corre en la zona horaria de la
+ * región. La primera es el default.
+ */
+export const PILOT_REGIONS = [
+  {
+    value: "margaret_river",
+    label: "Margaret River",
+    lat: -33.955,
+    lng: 115.075,
+    radiusM: 45_000,
+    timeZone: "Australia/Perth",
+  },
+  {
+    value: "byron_bay",
+    label: "Byron Bay",
+    lat: -28.643,
+    lng: 153.612,
+    radiusM: 30_000,
+    timeZone: "Australia/Sydney",
+  },
+] as const satisfies readonly (Option<string> & {
+  lat: number;
+  lng: number;
+  radiusM: number;
+  timeZone: string;
+})[];
+export type PilotRegion = (typeof PILOT_REGIONS)[number];
+export type PilotRegionValue = PilotRegion["value"];
+export const PILOT_REGION_VALUES = values(PILOT_REGIONS);
+
+/** Meta mensual de reseñas por región ("7 of 20 reports"). */
+export const REGION_MONTHLY_GOAL = 20;
+/** Con menos reseñas en el mes no se muestran hechos, solo la meta. */
+export const REGION_FACTS_MIN_REPORTS = 3;
+/** Cookie con la región elegida en "Change". */
+export const HOME_REGION_COOKIE = "home_region";
+
 // --- Reports ---------------------------------------------------------------
 
 export const REPORT_REASONS = [
