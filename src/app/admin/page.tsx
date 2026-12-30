@@ -96,7 +96,7 @@ async function loadQueues() {
     admin
       .from("reviews")
       .select(
-        `${REVIEW_FIELDS}, reports!inner (id, reason, details, reporter_id, created_at, status)`,
+        `${REVIEW_FIELDS}, reports!inner (id, reason, details, reporter_id, created_at, status, counts_for_hide)`,
       )
       .in("status", ["published", "hidden"])
       .eq("reports.status", "open")
@@ -123,7 +123,7 @@ async function loadQueues() {
     admin
       .from("listings")
       .select(
-        `${LISTING_FIELDS}, reports!inner (id, reason, details, reporter_id, created_at, status)`,
+        `${LISTING_FIELDS}, reports!inner (id, reason, details, reporter_id, created_at, status, counts_for_hide)`,
       )
       .in("status", ["published", "hidden"])
       .eq("reports.status", "open")
@@ -481,6 +481,7 @@ function ReportList({
       reason: string;
       details: string | null;
       created_at: string;
+      counts_for_hide: boolean;
     }[];
   };
   reporters: number;
@@ -506,6 +507,10 @@ function ReportList({
               <span className="font-medium text-muted-foreground">
                 {" "}
                 · {dateFormat.format(new Date(rep.created_at))}
+                {" · "}
+                {rep.counts_for_hide
+                  ? "counts for hide"
+                  : "case only (no history)"}
               </span>
             </p>
             {rep.details && <p className="whitespace-pre-line">{rep.details}</p>}

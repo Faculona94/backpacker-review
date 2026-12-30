@@ -42,7 +42,9 @@ export function ReportForm({ target }: { target: ReportTarget }) {
           role="status"
           className="rounded-2xl border border-border bg-good-soft p-4 text-sm text-good"
         >
-          <p className="font-semibold">Thanks. We&apos;ll look into it.</p>
+          <p className="font-semibold">
+            Thanks. We&apos;ll review it within {REPORT_AUTO_REMOVE_DAYS} days.
+          </p>
           <p>
             If a report isn&apos;t resolved within {REPORT_AUTO_REMOVE_DAYS}{" "}
             days, the {noun} is taken down.

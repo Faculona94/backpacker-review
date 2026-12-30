@@ -3,8 +3,16 @@
 import { revalidatePath } from "next/cache";
 
 import { getUserId } from "@/lib/auth";
-import { HIDDEN_OPEN_STATUS_FILTER } from "@/lib/constants";
-import { decideStatus, reasonMessages } from "@/lib/moderation";
+import {
+  BURST_NEW_ACCOUNT_DAYS,
+  BURST_WINDOW_HOURS,
+  HIDDEN_OPEN_STATUS_FILTER,
+} from "@/lib/constants";
+import {
+  decideStatus,
+  isAuthorDeleted,
+  reasonMessages,
+} from "@/lib/moderation";
 import { reviewMode } from "@/lib/review-rules";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -13,7 +21,7 @@ import { verifyTurnstile } from "@/lib/turnstile";
 import { findQuarterReview } from "./existing";
 import { reviewFormFields, reviewSchema, type ReviewFormState } from "./schema";
 
-const DAY_MS = 24 * 60 * 60 * 1000;
+const HOUR_MS = 60 * 60 * 1000;
 const SAVE_ERROR: ReviewFormState = {
   status: "error",
   messages: ["We couldn't save your review. Try again in a minute."],
@@ -83,29 +91,52 @@ export async function saveReview(
 
   const admin = createAdminClient();
 
-  // Señales de abuso.
+  // Señal de abuso: varias cuentas nuevas reseñando el mismo negocio en poco
+  // tiempo. Una cuenta nueva sola publica normalmente.
+  const newSinceMs = Date.now() - BURST_NEW_ACCOUNT_DAYS * 24 * HOUR_MS;
+  const newSince = new Date(newSinceMs).toISOString();
   const { data: profile } = await admin
     .from("profiles")
     .select("created_at")
     .eq("id", userId)
     .maybeSingle();
-  const accountAgeHours = profile
-    ? (Date.now() - new Date(profile.created_at).getTime()) / (60 * 60 * 1000)
-    : 0;
+  const isNewAccount =
+    !profile || new Date(profile.created_at).getTime() > newSinceMs;
 
-  let recent = admin
-    .from("reviews")
-    .select("id", { count: "exact", head: true })
-    .eq("business_id", business.id)
-    .gte("created_at", new Date(Date.now() - DAY_MS).toISOString());
-  if (existing) recent = recent.neq("id", existing.id);
-  const { count, error: countError } = await recent;
-  if (countError) return SAVE_ERROR;
+  let otherNewAccountsOnBusiness = 0;
+  if (isNewAccount) {
+    const { data: recent, error: recentError } = await admin
+      .from("reviews")
+      .select("author_id, moderation_reason")
+      .eq("business_id", business.id)
+      .neq("author_id", userId)
+      .gte(
+        "created_at",
+        new Date(Date.now() - BURST_WINDOW_HOURS * HOUR_MS).toISOString(),
+      );
+    if (recentError) return SAVE_ERROR;
+    const authors = [
+      ...new Set(
+        (recent ?? [])
+          .filter((r) => !isAuthorDeleted(r.moderation_reason))
+          .flatMap((r) => (r.author_id ? [r.author_id] : [])),
+      ),
+    ];
+    if (authors.length > 0) {
+      const { count, error: newError } = await admin
+        .from("profiles")
+        .select("id", { count: "exact", head: true })
+        .in("id", authors)
+        .gt("created_at", newSince);
+      if (newError) return SAVE_ERROR;
+      otherNewAccountsOnBusiness = count ?? 0;
+    }
+  }
 
   const decision = decideStatus({
     comment: review.comment,
-    accountAgeHours,
-    businessReviewsLast24h: count ?? 0,
+    isNewAccount,
+    otherNewAccountsOnBusiness,
     payType: review.pay_type,
     hourlyRate: review.hourly_rate,
   });
