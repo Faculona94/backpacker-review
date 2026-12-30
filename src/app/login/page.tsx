@@ -2,11 +2,9 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
-import { SubmitButton } from "@/components/ui/submit-button";
-import { Input } from "@/components/ui/input";
 import { getUserId, safeNext } from "@/lib/auth";
 
-import { signInWithEmail, signInWithGoogle } from "./actions";
+import { LoginForm } from "./login-form";
 
 export const metadata: Metadata = { title: "Log in · BackpackerReview" };
 
@@ -15,6 +13,9 @@ const ERRORS: Record<string, string> = {
   send: "We couldn't send the link. Try again in a minute.",
   google: "Google sign-in isn't available right now. Try the email link.",
   auth: "That link didn't work or has expired. Request a new one.",
+  captcha: "Complete the anti-spam check and try again.",
+  disposable:
+    "Use your regular email: temporary inboxes can't sign in.",
 };
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
@@ -75,38 +76,7 @@ async function LoginContent({ searchParams }: { searchParams: SearchParams }) {
           <p>We sent you a link to log in. It expires in 1 hour.</p>
         </div>
       ) : (
-        <>
-          <form action={signInWithGoogle}>
-            <input type="hidden" name="next" value={next} />
-            <SubmitButton variant="outline" className="w-full">
-              Continue with Google
-            </SubmitButton>
-          </form>
-
-          <div className="flex items-center gap-3 text-xs font-medium text-muted-foreground">
-            <span className="h-px flex-1 bg-border" />
-            or
-            <span className="h-px flex-1 bg-border" />
-          </div>
-
-          <form action={signInWithEmail} className="flex flex-col gap-3">
-            <input type="hidden" name="next" value={next} />
-            <label htmlFor="email" className="text-sm font-semibold">
-              Email
-            </label>
-            <Input
-              id="email"
-              name="email"
-              type="email"
-              autoComplete="email"
-              required
-              placeholder="you@example.com"
-            />
-            <SubmitButton className="w-full">
-              Email me a link
-            </SubmitButton>
-          </form>
-        </>
+        <LoginForm next={next} />
       )}
     </section>
   );

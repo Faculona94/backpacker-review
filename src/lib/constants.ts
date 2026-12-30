@@ -678,10 +678,22 @@ export const MODERATION_BLOCKED_TERMS = [
 
 /** Rango plausible de paga por hora (AUD). Permite reportar paga bajo el mínimo. */
 export const PLAUSIBLE_HOURLY_RATE = { min: 5, max: 80 } as const;
-/** Cuentas más nuevas que esto quedan `held`. */
+/**
+ * Avisos de /services: cuentas más nuevas que esto quedan `held`. Las reseñas
+ * ya no usan esta regla (SPEC, Decisiones 2026-12-15).
+ */
 export const NEW_ACCOUNT_HOURS = 24;
-/** Más de esta cantidad de reseñas del mismo negocio en 24 h → `held`. */
-export const BUSINESS_REVIEWS_24H_MAX = 3;
+/**
+ * Patrón de reseñas falsas: si una cuenta nueva (< BURST_NEW_ACCOUNT_DAYS)
+ * reseña un negocio que en las últimas BURST_WINDOW_HOURS ya recibió reseñas de
+ * otras cuentas nuevas, y en total son BURST_NEW_ACCOUNTS o más → `held`.
+ */
+export const BURST_NEW_ACCOUNT_DAYS = 7;
+export const BURST_WINDOW_HOURS = 72;
+export const BURST_NEW_ACCOUNTS = 3;
+/** Cuentas con historial (botón "Report" que suma para ocultar). */
+export const REPORT_TRUST_ACCOUNT_DAYS = 7;
+export const REPORT_TRUST_MIN_PUBLISHED = 1;
 
 // --- Backpacker services (Fase 10) -----------------------------------------
 
@@ -803,3 +815,122 @@ export const LISTING_REPORT_REASONS = [
 ] as const satisfies readonly Option<string>[];
 export type ListingReportReason = (typeof LISTING_REPORT_REASONS)[number]["value"];
 export const LISTING_REPORT_REASON_VALUES = values(LISTING_REPORT_REASONS);
+
+// --- Login (Fase 8.10) -----------------------------------------------------
+
+/**
+ * Bandejas de email descartables: no pueden loguearse (anti-spam de cuentas).
+ * Se compara el dominio y sus subdominios (ver `isDisposableEmail`). Lista
+ * curada de los servicios más comunes; sumar dominios acá si aparecen otros.
+ */
+export const DISPOSABLE_EMAIL_DOMAINS = [
+  "10minutemail.com",
+  "10minutemail.net",
+  "20minutemail.com",
+  "33mail.com",
+  "anonaddy.me",
+  "burnermail.io",
+  "byom.de",
+  "chacuo.net",
+  "cock.li",
+  "crazymailing.com",
+  "cuvox.de",
+  "dayrep.com",
+  "deadaddress.com",
+  "discard.email",
+  "discardmail.com",
+  "disposablemail.com",
+  "dispostable.com",
+  "dropmail.me",
+  "einrot.com",
+  "emailfake.com",
+  "emailondeck.com",
+  "emailtemporanea.net",
+  "fakeinbox.com",
+  "fakemail.net",
+  "fakemailgenerator.com",
+  "fleckens.hu",
+  "getairmail.com",
+  "getnada.com",
+  "guerrillamail.biz",
+  "guerrillamail.com",
+  "guerrillamail.de",
+  "guerrillamail.info",
+  "guerrillamail.net",
+  "guerrillamail.org",
+  "guerrillamailblock.com",
+  "gustr.com",
+  "harakirimail.com",
+  "inboxbear.com",
+  "inboxkitten.com",
+  "incognitomail.org",
+  "jetable.org",
+  "jourrapide.com",
+  "kurzepost.de",
+  "linshiyouxiang.net",
+  "mail-temp.com",
+  "mail.tm",
+  "mail7.io",
+  "maildrop.cc",
+  "mailcatch.com",
+  "maildim.com",
+  "mailinator.com",
+  "mailinator.net",
+  "mailinator2.com",
+  "mailnesia.com",
+  "mailpoof.com",
+  "mailsac.com",
+  "mailtemp.net",
+  "mintemail.com",
+  "mohmal.com",
+  "moakt.com",
+  "my10minutemail.com",
+  "mytemp.email",
+  "mytrashmail.com",
+  "nada.email",
+  "nwytg.net",
+  "objectmail.com",
+  "one-time.email",
+  "onetimemail.net",
+  "owlymail.com",
+  "pokemail.net",
+  "rhyta.com",
+  "rootfest.net",
+  "sharklasers.com",
+  "spam4.me",
+  "spambog.com",
+  "spambox.us",
+  "spamgourmet.com",
+  "spamthisplease.com",
+  "superrito.com",
+  "teleworm.us",
+  "temp-mail.io",
+  "temp-mail.org",
+  "tempail.com",
+  "tempemail.net",
+  "tempinbox.com",
+  "tempmail.com",
+  "tempmail.dev",
+  "tempmail.net",
+  "tempmail.plus",
+  "tempmailo.com",
+  "tempmailaddress.com",
+  "tempr.email",
+  "throwawaymail.com",
+  "tmail.ws",
+  "tmailor.com",
+  "tmpmail.net",
+  "tmpmail.org",
+  "trash-mail.com",
+  "trashmail.com",
+  "trashmail.de",
+  "trashmail.me",
+  "trashmail.net",
+  "trbvm.com",
+  "wegwerfmail.de",
+  "wegwerfmail.net",
+  "yopmail.com",
+  "yopmail.fr",
+  "yopmail.net",
+  "zetmail.com",
+] as const;

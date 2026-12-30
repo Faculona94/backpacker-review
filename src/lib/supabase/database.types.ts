@@ -196,6 +196,7 @@ export type Database = {
       }
       reports: {
         Row: {
+          counts_for_hide: boolean
           created_at: string
           details: string | null
           id: string
@@ -207,6 +208,7 @@ export type Database = {
           status: string
         }
         Insert: {
+          counts_for_hide?: boolean
           created_at?: string
           details?: string | null
           id?: string
@@ -218,6 +220,7 @@ export type Database = {
           status?: string
         }
         Update: {
+          counts_for_hide?: boolean
           created_at?: string
           details?: string | null
           id?: string

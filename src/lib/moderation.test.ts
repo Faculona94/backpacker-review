@@ -12,6 +12,7 @@ import {
   decideStatus,
   listingReasonMessages,
   reasonMessages,
+  isTrustedReporter,
   shouldHideForReports,
   type ModerationInput,
 } from "./moderation";
@@ -99,8 +100,8 @@ describe("checkCommentText", () => {
 describe("decideStatus", () => {
   const base: ModerationInput = {
     comment: "Paid weekly with payslips.",
-    accountAgeHours: 72,
-    businessReviewsLast24h: 0,
+    isNewAccount: false,
+    otherNewAccountsOnBusiness: 0,
     payType: "hourly",
     hourlyRate: 30,
   };
@@ -120,22 +121,30 @@ describe("decideStatus", () => {
     });
   });
 
-  it("holds new accounts", () => {
-    assert.deepEqual(decideStatus({ ...base, accountAgeHours: 3 }), {
-      status: "held",
-      reason: "abuse:new_account",
+  it("publishes reviews from brand-new accounts", () => {
+    assert.deepEqual(decideStatus({ ...base, isNewAccount: true }), {
+      status: "published",
+      reason: "clean",
     });
   });
 
-  it("holds when a business gets more than 3 reviews in 24 h", () => {
+  it("publishes many reviews of one business by established accounts", () => {
     assert.equal(
-      decideStatus({ ...base, businessReviewsLast24h: 2 }).status,
+      decideStatus({ ...base, otherNewAccountsOnBusiness: 10 }).status,
       "published",
     );
-    assert.deepEqual(decideStatus({ ...base, businessReviewsLast24h: 3 }), {
-      status: "held",
-      reason: "abuse:volume",
-    });
+  });
+
+  it("holds the third new account reviewing a business in a short time", () => {
+    const newcomer = { ...base, isNewAccount: true };
+    assert.equal(
+      decideStatus({ ...newcomer, otherNewAccountsOnBusiness: 1 }).status,
+      "published",
+    );
+    assert.deepEqual(
+      decideStatus({ ...newcomer, otherNewAccountsOnBusiness: 2 }),
+      { status: "held", reason: "abuse:burst" },
+    );
   });
 
   it("holds implausible hourly pay, but not underpayment", () => {
@@ -150,9 +159,13 @@ describe("decideStatus", () => {
 
   it("combines reasons", () => {
     assert.equal(
-      decideStatus({ ...base, comment: "jobs@farm.com", accountAgeHours: 1 })
-        .reason,
-      "text:email,abuse:new_account",
+      decideStatus({
+        ...base,
+        comment: "jobs@farm.com",
+        isNewAccount: true,
+        otherNewAccountsOnBusiness: 4,
+      }).reason,
+      "text:email,abuse:burst",
     );
   });
 });
@@ -163,11 +176,24 @@ describe("reasonMessages", () => {
     assert.deepEqual(reasonMessages(null), []);
     assert.deepEqual(
       reasonMessages("text:phone,abuse:new_account,abuse:volume"),
-      [
-        "Remove the phone number.",
-        "Extra check for new accounts or unusual activity.",
-      ],
+      ["Remove the phone number.", "Extra check: we look at a few reviews by hand."],
     );
+    assert.deepEqual(reasonMessages("abuse:burst"), [
+      "Extra check: we look at a few reviews by hand.",
+    ]);
+    assert.equal(
+      reasonMessages("abuse:burst").some((m) => /new account/i.test(m)),
+      false,
+    );
+  });
+});
+
+describe("isTrustedReporter", () => {
+  it("needs an account of 7+ days with at least one published review", () => {
+    assert.equal(isTrustedReporter({ accountAgeDays: 30, publishedReviews: 1 }), true);
+    assert.equal(isTrustedReporter({ accountAgeDays: 6.9, publishedReviews: 3 }), false);
+    assert.equal(isTrustedReporter({ accountAgeDays: 30, publishedReviews: 0 }), false);
+    assert.equal(isTrustedReporter({ accountAgeDays: 7, publishedReviews: 1 }), true);
   });
 });
 

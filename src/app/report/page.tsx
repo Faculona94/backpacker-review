@@ -199,7 +199,8 @@ function HowItWorks() {
       <ul className="list-disc pl-5 text-muted-foreground">
         <li>We check every report.</li>
         <li>
-          A review or listing reported by two different people is hidden
+          A review or listing reported by two different established members
+          (people who have shared their own work experience here) is hidden
           straight away while we check it.
         </li>
         <li>

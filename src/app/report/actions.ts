@@ -3,7 +3,11 @@
 import { revalidatePath } from "next/cache";
 
 import { getUserId } from "@/lib/auth";
-import { appendReason, shouldHideForReports } from "@/lib/moderation";
+import {
+  appendReason,
+  isTrustedReporter,
+  shouldHideForReports,
+} from "@/lib/moderation";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 import {
@@ -16,6 +20,30 @@ const SAVE_ERROR: ReportFormState = {
   status: "error",
   message: "We couldn't send your report. Try again in a minute.",
 };
+
+type Admin = ReturnType<typeof createAdminClient>;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Cuenta con historial al momento de reportar (≥ 7 días y ≥ 1 reseña
+ * publicada): solo esos reportes suman para ocultar. El resto (incluidos
+ * negocios) crea un caso para revisión; a los 5 días igual se resuelve solo.
+ */
+async function countsForHide(admin: Admin, userId: string): Promise<boolean> {
+  const [{ data: profile }, { count }] = await Promise.all([
+    admin.from("profiles").select("created_at").eq("id", userId).maybeSingle(),
+    admin
+      .from("reviews")
+      .select("id", { count: "exact", head: true })
+      .eq("author_id", userId)
+      .eq("status", "published"),
+  ]);
+  if (!profile) return false;
+  return isTrustedReporter({
+    accountAgeDays: (Date.now() - new Date(profile.created_at).getTime()) / DAY_MS,
+    publishedReviews: count ?? 0,
+  });
+}
 
 /**
  * Guarda el reporte y aplica la regla de ocultar (moderation.ts). Los reportes
@@ -57,6 +85,7 @@ export async function submitReport(
   const { error } = await admin.from("reports").insert({
     review_id: review.id,
     reporter_id: userId,
+    counts_for_hide: await countsForHide(admin, userId),
     reason: report.reason,
     details: report.details ?? null,
   });
@@ -71,6 +100,7 @@ export async function submitReport(
     .select("reporter_id")
     .eq("review_id", review.id)
     .eq("status", "open")
+    .eq("counts_for_hide", true)
     .not("reporter_id", "is", null);
   const reporters = new Set((open ?? []).map((r) => r.reporter_id)).size;
 
@@ -93,7 +123,7 @@ export async function submitReport(
   return { status: "sent" };
 }
 
-/** Mismo flujo para avisos de /services: 2 reportantes distintos → `hidden`. */
+/** Mismo flujo para avisos de /services: 2 reportantes con historial → `hidden`. */
 async function reportListing(
   userId: string,
   formData: FormData,
@@ -124,6 +154,7 @@ async function reportListing(
   const { error } = await admin.from("reports").insert({
     listing_id: listing.id,
     reporter_id: userId,
+    counts_for_hide: await countsForHide(admin, userId),
     reason: report.reason,
     details: report.details ?? null,
   });
@@ -138,6 +169,7 @@ async function reportListing(
     .select("reporter_id")
     .eq("listing_id", listing.id)
     .eq("status", "open")
+    .eq("counts_for_hide", true)
     .not("reporter_id", "is", null);
   const reporters = new Set((open ?? []).map((r) => r.reporter_id)).size;
 

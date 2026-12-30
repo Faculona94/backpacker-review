@@ -3,11 +3,13 @@
 // el form para avisar en vivo. La autoridad es el server (saveReview).
 
 import {
-  BUSINESS_REVIEWS_24H_MAX,
+  BURST_NEW_ACCOUNTS,
   LISTING_PROHIBITED_TERMS,
   MODERATION_BLOCKED_TERMS,
   NEW_ACCOUNT_HOURS,
   PLAUSIBLE_HOURLY_RATE,
+  REPORT_TRUST_ACCOUNT_DAYS,
+  REPORT_TRUST_MIN_PUBLISHED,
   REPORTS_TO_HIDE,
   type PayType,
 } from "@/lib/constants";
@@ -210,40 +212,49 @@ export function checkCommentText(text: string | null | undefined): TextIssue[] {
 
 // --- Decisión de status ----------------------------------------------------
 
-export const ABUSE_CODES = ["new_account", "volume", "pay_range"] as const;
+/**
+ * `new_account` y `volume` ya no se deciden (Fase 8.10): quedan para leer el
+ * `moderation_reason` de reseñas viejas.
+ */
+export const ABUSE_CODES = ["new_account", "volume", "burst", "pay_range"] as const;
 export type AbuseCode = (typeof ABUSE_CODES)[number];
 
 /** Motivos por abuso: genérico para no enseñar a esquivarlos. */
-const ABUSE_MESSAGE = "Extra check for new accounts or unusual activity.";
+const ABUSE_MESSAGE = "Extra check: we look at a few reviews by hand.";
 
 export type ModerationInput = {
   comment: string | null;
-  /** Horas desde que se creó la cuenta del autor. */
-  accountAgeHours: number;
-  /** Otras reseñas del mismo negocio (de cualquier autor) en las últimas 24 h. */
-  businessReviewsLast24h: number;
+  /** La cuenta del autor tiene menos de BURST_NEW_ACCOUNT_DAYS. */
+  isNewAccount: boolean;
+  /**
+   * Otros autores con cuenta nueva que reseñaron el mismo negocio en las
+   * últimas BURST_WINDOW_HOURS (sin contar al autor).
+   */
+  otherNewAccountsOnBusiness: number;
   payType: PayType;
   hourlyRate: number | null;
 };
 
 export type ModerationDecision = {
   status: "published" | "held";
-  /** "clean" o códigos separados por coma: "text:phone,abuse:new_account". */
+  /** "clean" o códigos separados por coma: "text:phone,abuse:burst". */
   reason: string;
 };
 
 /**
  * Los datos estructurados ya vienen validados por Zod (rol, sí/no, ratings,
  * tags curados): siempre se publican. Lo que decide es el comentario y las
- * señales de abuso.
+ * señales de abuso. Una cuenta nueva sola publica normalmente.
  */
 export function decideStatus(input: ModerationInput): ModerationDecision {
   const codes = checkCommentText(input.comment).map((i) => `text:${i.code}`);
 
   const abuse: AbuseCode[] = [];
-  if (input.accountAgeHours < NEW_ACCOUNT_HOURS) abuse.push("new_account");
-  if (input.businessReviewsLast24h >= BUSINESS_REVIEWS_24H_MAX)
-    abuse.push("volume");
+  if (
+    input.isNewAccount &&
+    input.otherNewAccountsOnBusiness + 1 >= BURST_NEW_ACCOUNTS
+  )
+    abuse.push("burst");
   if (
     input.payType === "hourly" &&
     input.hourlyRate !== null &&
@@ -348,6 +359,20 @@ export function shouldHideForReports(
   status: string,
 ): boolean {
   return status === "published" && distinctReporters >= REPORTS_TO_HIDE;
+}
+
+/**
+ * Cuenta con historial: su reporte desde la app suma para ocultar. Las demás
+ * cuentas (incluidos negocios) igual pueden reportar: crea un caso, no oculta.
+ */
+export function isTrustedReporter(input: {
+  accountAgeDays: number;
+  publishedReviews: number;
+}): boolean {
+  return (
+    input.accountAgeDays >= REPORT_TRUST_ACCOUNT_DAYS &&
+    input.publishedReviews >= REPORT_TRUST_MIN_PUBLISHED
+  );
 }
 
 /** Suma una decisión a `moderation_reason` sin perder las anteriores (auditoría). */
