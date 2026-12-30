@@ -8,17 +8,25 @@ import {
   type Map as MapLibreMap,
   type MapMouseEvent,
 } from "maplibre-gl";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
-import { AU_BOUNDS } from "@/lib/constants";
+import { AU_BOUNDS, MAP_GROUPS } from "@/lib/constants";
+import {
+  groupPatterns,
+  mapFiltersQuery,
+  parseMapFilters,
+  type MapFilters,
+} from "@/lib/map-filters";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 
 import {
   COLOR,
   createBaseMap,
+  PANEL_SHADOW,
   nearestFeature,
   pointerOn,
   toFeatures,
@@ -55,10 +63,17 @@ export default function MapExplorer() {
   const [notice, setNotice] = useState<Notice>(null);
   const [adding, setAdding] = useState(false);
   const [zoom, setZoom] = useState(0);
-  // Toggle "Only with reviews": refs para que el load del effect lea el valor actual.
-  const [onlyReviews, setOnlyReviews] = useState(false);
-  const onlyReviewsRef = useRef(false);
+  // Filtros de la URL (?group, ?counts88, ?reviewed; ?near solo centra al
+  // cargar). El ref deja que el load del effect lea el valor actual. El
+  // componente es client-only (ssr: false), así que window está disponible.
+  const [initial] = useState(() =>
+    parseMapFilters(new URLSearchParams(window.location.search)),
+  );
+  const [filters, setFilters] = useState<MapFilters>({ ...initial, near: false });
+  const filtersRef = useRef(filters);
   const loadRef = useRef<() => void>(() => {});
+  // Hay algún pin con reseñas en la vista (si no: "No reports here yet").
+  const [hasReviews, setHasReviews] = useState(true);
   // "Find in this area": resultados del área visible (null = sin búsqueda).
   const [query, setQuery] = useState("");
   const queryRef = useRef("");
@@ -71,8 +86,14 @@ export default function MapExplorer() {
   useEffect(() => {
     if (!container.current) return;
     const supabase = createClient();
-    const map = createBaseMap(container.current, { hash: true });
+    const map = createBaseMap(container.current, {
+      hash: true,
+      locate: initial.near,
+    });
     mapRef.current = map;
+    // ?near=1 es de una sola vez: se saca de la URL para no volver a pedir la
+    // ubicación al recargar.
+    if (initial.near) syncUrl(filtersRef.current);
 
     let controller: AbortController | null = null;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -101,12 +122,15 @@ export default function MapExplorer() {
       const current = new AbortController();
       searchController = current;
       setSearchState("loading");
+      const { group, counts88, reviewed } = filtersRef.current;
       const { data, error } = await supabase
         .rpc("businesses_in_bbox", {
           ...visibleBbox(),
-          only_reviewed: false,
+          only_reviewed: reviewed,
           max_results: SEARCH_LIMIT,
           q: term,
+          category_patterns: groupPatterns(group) ?? undefined,
+          counts_88: counts88,
         })
         .abortSignal(current.signal);
       if (current.signal.aborted) return;
@@ -132,13 +156,15 @@ export default function MapExplorer() {
         const current = new AbortController();
         controller = current;
         const lowZoom = map.getZoom() < ALL_PLACES_ZOOM;
-        const onlyReviewed = lowZoom || onlyReviewsRef.current;
+        const { group, counts88, reviewed } = filtersRef.current;
         setLoadState("loading");
         const { data, error } = await supabase
           .rpc("businesses_in_bbox", {
             ...visibleBbox(),
-            only_reviewed: onlyReviewed,
+            only_reviewed: lowZoom || reviewed,
             max_results: MAX_RESULTS,
+            category_patterns: groupPatterns(group) ?? undefined,
+            counts_88: counts88,
           })
           .abortSignal(current.signal);
         if (current.signal.aborted) return;
@@ -147,8 +173,9 @@ export default function MapExplorer() {
           return;
         }
         map.getSource<GeoJSONSource>(SOURCE)?.setData(toFeatures(data));
+        setHasReviews(data.some((place) => place.review_count > 0));
         setNotice(
-          onlyReviewsRef.current
+          reviewed || counts88
             ? null
             : lowZoom
               ? "low-zoom"
@@ -330,7 +357,17 @@ export default function MapExplorer() {
       map.remove();
       mapRef.current = null;
     };
+    // initial se fija en el primer render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const updateFilters = (next: MapFilters) => {
+    filtersRef.current = next;
+    setFilters(next);
+    syncUrl(next);
+    loadRef.current();
+    if (queryRef.current.trim().length >= MIN_QUERY_CHARS) searchRef.current();
+  };
 
   useEffect(() => {
     const map = mapRef.current;
@@ -389,7 +426,7 @@ export default function MapExplorer() {
 
       <div className="pointer-events-none absolute inset-x-0 top-0 flex flex-wrap items-start gap-2 p-4 pr-16">
         {!adding && (
-          <label className="pointer-events-auto flex h-11 w-full items-center gap-2 rounded-full bg-card px-4 shadow-[0_1px_2px_rgba(31,27,22,0.06),0_4px_16px_rgba(31,27,22,0.06)] focus-within:ring-[3px] focus-within:ring-ring/50">
+          <label className="pointer-events-auto flex h-11 w-full items-center lg:max-w-md gap-2 rounded-full bg-card px-4 shadow-[0_1px_2px_rgba(31,27,22,0.06),0_4px_16px_rgba(31,27,22,0.06)] focus-within:ring-[3px] focus-within:ring-ring/50">
             <Search
               className="size-5 shrink-0 text-muted-foreground"
               strokeWidth={1.75}
@@ -419,25 +456,34 @@ export default function MapExplorer() {
         {!adding && (
           <button
             type="button"
-            aria-pressed={onlyReviews}
-            onClick={() => {
-              const next = !onlyReviews;
-              onlyReviewsRef.current = next;
-              setOnlyReviews(next);
-              loadRef.current();
-            }}
+            aria-pressed={filters.reviewed}
+            onClick={() =>
+              updateFilters({ ...filters, reviewed: !filters.reviewed })
+            }
             className={cn(
               "pointer-events-auto inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-xs font-semibold shadow-[0_1px_2px_rgba(31,27,22,0.06),0_4px_16px_rgba(31,27,22,0.06)] transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
-              onlyReviews
+              filters.reviewed
                 ? "bg-foreground text-background"
                 : "bg-card text-foreground",
             )}
           >
-            {onlyReviews && (
+            {filters.reviewed && (
               <Check strokeWidth={2.5} className="size-3.5" aria-hidden="true" />
             )}
             Only with reviews
           </button>
+        )}
+        {!adding && filters.group && (
+          <FilterChip
+            label={MAP_GROUPS.find((g) => g.value === filters.group)?.label ?? ""}
+            onRemove={() => updateFilters({ ...filters, group: null })}
+          />
+        )}
+        {!adding && filters.counts88 && (
+          <FilterChip
+            label="Counts for 88 days"
+            onRemove={() => updateFilters({ ...filters, counts88: false })}
+          />
         )}
         <StatusPill
           loadState={loadState}
@@ -476,7 +522,25 @@ export default function MapExplorer() {
       )}
 
       {!adding && !selected && !searching && (
-        <div className="absolute bottom-8 left-4">
+        <div className="absolute inset-x-4 bottom-8 flex flex-col items-start gap-3 sm:right-auto sm:w-80">
+          {loadState === "done" && !hasReviews && (
+            <div
+              className={cn(
+                "flex w-full items-center justify-between gap-3 rounded-2xl bg-card px-4 py-3",
+                PANEL_SHADOW,
+              )}
+            >
+              <p className="text-sm font-semibold">
+                No reports here yet. Worked nearby?
+              </p>
+              <Link
+                href="/review/new"
+                className="shrink-0 text-sm font-bold whitespace-nowrap text-brand-strong outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50"
+              >
+                Add a review →
+              </Link>
+            </div>
+          )}
           <Button
             variant="outline"
             className="shadow-[0_1px_2px_rgba(31,27,22,0.06),0_4px_16px_rgba(31,27,22,0.06)]"
@@ -488,6 +552,40 @@ export default function MapExplorer() {
         </div>
       )}
     </div>
+  );
+}
+
+/** Filtro activo (desde la URL): toca para quitarlo. */
+function FilterChip({
+  label,
+  onRemove,
+}: {
+  label: string;
+  onRemove: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={`Remove filter: ${label}`}
+      onClick={onRemove}
+      className={cn(
+        "pointer-events-auto inline-flex h-9 items-center gap-1.5 rounded-full bg-foreground pr-3 pl-4 text-xs font-semibold text-background outline-none hover:bg-foreground/90 focus-visible:ring-[3px] focus-visible:ring-ring/50",
+        PANEL_SHADOW,
+      )}
+    >
+      {label}
+      <X strokeWidth={2.5} className="size-3.5" aria-hidden="true" />
+    </button>
+  );
+}
+
+/** Filtros → query string, sin tocar el #zoom/lat/lng del mapa. */
+function syncUrl(filters: MapFilters) {
+  const { pathname, hash } = window.location;
+  window.history.replaceState(
+    window.history.state,
+    "",
+    `${pathname}${mapFiltersQuery(filters)}${hash}`,
   );
 }
 
