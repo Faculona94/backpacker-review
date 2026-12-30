@@ -3,16 +3,14 @@ import { LocateFixed } from "lucide-react";
 import { TrackedLink } from "@/components/analytics/tracked-link";
 import { cn } from "@/lib/utils";
 
-/**
- * Atajos al mapa. Los filtros (`?near=1`, `?counts88=1`, `?group=…`) llegan en
- * la Fase 8.8: ese día solo cambian los `href` de esta lista.
- */
+/** Atajos al mapa con su filtro (ver `src/lib/map-filters.ts`). */
 const CHIPS = [
-  { slug: "near_me", label: "Near me", href: "/map", icon: LocateFixed },
-  { slug: "counts_88", label: "Counts for 88 days", href: "/map" },
-  { slug: "farm", label: "Farm work", href: "/map" },
-  { slug: "hospitality", label: "Hospitality", href: "/map" },
-  { slug: "hostel", label: "Hostels", href: "/map" },
+  { slug: "near_me", label: "Near me", href: "/map?near=1", icon: LocateFixed },
+  { slug: "counts_88", label: "Counts for 88 days", href: "/map?counts88=1" },
+  { slug: "farm", label: "Farm work", href: "/map?group=farm" },
+  { slug: "winery", label: "Wineries", href: "/map?group=winery" },
+  { slug: "hospitality", label: "Hospitality", href: "/map?group=hospitality" },
+  { slug: "hostel", label: "Hostels", href: "/map?group=hostel" },
 ] as const;
 
 export function QuickChips() {

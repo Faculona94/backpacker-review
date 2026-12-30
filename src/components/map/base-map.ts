@@ -32,16 +32,26 @@ export const COLOR = {
 export const PANEL_SHADOW =
   "shadow-[0_1px_2px_rgba(31,27,22,0.06),0_4px_16px_rgba(31,27,22,0.06)]";
 
+type BaseMapOptions = {
+  /** Zoom/centro en la URL (#zoom/lat/lng). */
+  hash?: boolean;
+  /** Centrar en el usuario al cargar (`/map?near=1`). */
+  locate?: boolean;
+  /** false = preview fijo: sin gestos ni controles de navegación. */
+  interactive?: boolean;
+};
+
 /** Mapa de Australia con estilo OpenFreeMap, controles y atribución. */
 export function createBaseMap(
   container: HTMLElement,
-  { hash = false }: { hash?: boolean } = {},
+  { hash = false, locate = false, interactive = true }: BaseMapOptions = {},
 ): MapLibreMap {
   const map = new MapLibreMap({
     container,
     style: STYLE_URL,
     // Keeps zoom/center in the URL (#zoom/lat/lng): shareable and survives back.
     hash,
+    interactive,
     bounds: [
       [AU_BOUNDS.minLng, AU_BOUNDS.minLat],
       [AU_BOUNDS.maxLng, AU_BOUNDS.maxLat],
@@ -56,11 +66,13 @@ export function createBaseMap(
       customAttribution: "Places © Foursquare (Apache 2.0)",
     },
   });
+  if (!interactive) return map;
   map.addControl(new NavigationControl({ showCompass: false }), "top-right");
-  map.addControl(
-    new GeolocateControl({ positionOptions: { enableHighAccuracy: true } }),
-    "top-right",
-  );
+  const geolocate = new GeolocateControl({
+    positionOptions: { enableHighAccuracy: true },
+  });
+  map.addControl(geolocate, "top-right");
+  if (locate) map.once("load", () => geolocate.trigger());
   return map;
 }
 

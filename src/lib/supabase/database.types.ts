@@ -395,6 +395,8 @@ export type Database = {
       }
       businesses_in_bbox: {
         Args: {
+          category_patterns?: string[]
+          counts_88?: boolean
           max_lat: number
           max_lng: number
           max_results?: number

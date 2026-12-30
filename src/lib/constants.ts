@@ -343,6 +343,79 @@ export const AU_BOUNDS = {
   maxLat: -9.0,
 } as const;
 
+/**
+ * Grupos del mapa (`/map?group=…`, chips de la home). Cada grupo es una lista
+ * de patrones ILIKE sobre `businesses.category` (texto de Foursquare), armada
+ * mirando las categorías reales de la tabla. Bodegas, viñedos, sidrerías y
+ * meaderies tienen grupo propio (no son farm); hoteles y moteles van en
+ * hospitality.
+ */
+export const MAP_GROUPS = [
+  {
+    value: "farm",
+    label: "Farm work",
+    categoryPatterns: [
+      "Farm",
+      "Urban Farm",
+      "Agriculture and Forestry Service",
+    ],
+  },
+  {
+    value: "winery",
+    label: "Wineries",
+    categoryPatterns: ["Winery", "Vineyard", "Cidery", "Meadery"],
+  },
+  {
+    value: "hospitality",
+    label: "Hospitality",
+    categoryPatterns: [
+      "%Restaurant",
+      "%Café",
+      "%Cafe%",
+      "%Coffee%",
+      "%Bar",
+      "%Pub",
+      "%Shop",
+      "%Joint",
+      "%Spot",
+      "%Place",
+      "%House",
+      "Tea Room",
+      "Ice Cream Parlor",
+      "Bakery",
+      "Pizzeria",
+      "Bistro",
+      "Brasserie",
+      "Diner",
+      "Lounge",
+      "Speakeasy",
+      "Beer Garden",
+      "Brewery",
+      "Distillery",
+      "Deli",
+      "Food Court",
+      "Food Truck",
+      "Food Stand",
+      "Cafeteria",
+      "Buffet",
+      "Creperie",
+      "Steakhouse",
+      "Churrascaria",
+      "Cha Chaan Teng",
+      "Dining and Drinking",
+      "Hotel",
+      "Motel",
+      "Resort",
+      "Inn",
+      "Lodge",
+    ],
+  },
+  { value: "hostel", label: "Hostels", categoryPatterns: ["Hostel"] },
+] as const satisfies readonly (Option<string> & {
+  readonly categoryPatterns: readonly string[];
+})[];
+export type MapGroup = (typeof MAP_GROUPS)[number]["value"];
+
 // --- Home: regiones piloto -------------------------------------------------
 
 /**

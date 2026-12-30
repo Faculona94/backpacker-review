@@ -43,7 +43,8 @@ export default function RootLayout({
     <html lang="en" className={`${jakarta.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col max-sm:pb-[calc(4rem+env(safe-area-inset-bottom))]">
         <SiteHeader />
-        <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-6">
+        {/* Páginas full-bleed (mapa): marcan su raíz con data-full-bleed. */}
+        <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-6 has-[[data-full-bleed]]:max-w-none has-[[data-full-bleed]]:p-0">
           {children}
         </main>
         <SiteFooter />
