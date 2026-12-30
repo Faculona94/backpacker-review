@@ -346,8 +346,9 @@ export const AU_BOUNDS = {
 /**
  * Grupos del mapa (`/map?group=…`, chips de la home). Cada grupo es una lista
  * de patrones ILIKE sobre `businesses.category` (texto de Foursquare), armada
- * mirando las categorías reales de la tabla. Winery/Vineyard cuentan como farm
- * (vendimia, poda); hoteles y moteles como hospitality.
+ * mirando las categorías reales de la tabla. Bodegas, viñedos, sidrerías y
+ * meaderies tienen grupo propio (no son farm); hoteles y moteles van en
+ * hospitality.
  */
 export const MAP_GROUPS = [
   {
@@ -357,11 +358,12 @@ export const MAP_GROUPS = [
       "Farm",
       "Urban Farm",
       "Agriculture and Forestry Service",
-      "Vineyard",
-      "Winery",
-      "Cidery",
-      "Meadery",
     ],
+  },
+  {
+    value: "winery",
+    label: "Wineries",
+    categoryPatterns: ["Winery", "Vineyard", "Cidery", "Meadery"],
   },
   {
     value: "hospitality",

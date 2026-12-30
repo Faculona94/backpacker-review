@@ -2,7 +2,7 @@ import { MAP_GROUPS, type MapGroup } from "@/lib/constants";
 
 /**
  * Filtros de `/map` que llegan por query string (chips de la home):
- * `?group=farm|hospitality|hostel`, `?counts88=1`, `?reviewed=1`, `?near=1`.
+ * `?group=farm|winery|hospitality|hostel`, `?counts88=1`, `?reviewed=1`, `?near=1`.
  * `near` es una acción de una sola vez (centrar en el usuario), no un filtro.
  */
 export type MapFilters = {

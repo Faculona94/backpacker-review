@@ -8,6 +8,7 @@ const CHIPS = [
   { slug: "near_me", label: "Near me", href: "/map?near=1", icon: LocateFixed },
   { slug: "counts_88", label: "Counts for 88 days", href: "/map?counts88=1" },
   { slug: "farm", label: "Farm work", href: "/map?group=farm" },
+  { slug: "winery", label: "Wineries", href: "/map?group=winery" },
   { slug: "hospitality", label: "Hospitality", href: "/map?group=hospitality" },
   { slug: "hostel", label: "Hostels", href: "/map?group=hostel" },
 ] as const;
