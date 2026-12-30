@@ -6,6 +6,7 @@ import { cache, Suspense } from "react";
 
 import { TrackEvent } from "@/components/analytics/track-event";
 import {
+  PUBLIC_REVIEW_COLUMNS,
   ReviewCard,
   type PublicReview,
 } from "@/components/business/review-card";
@@ -92,7 +93,7 @@ export async function generateMetadata({
     description,
     alternates: { canonical: url },
     // Sin reseñas la ficha no aporta: no se indexa hasta la primera publicada.
-    robots: stats.reviewCount > 0 ? undefined : { index: false, follow: true },
+    robots: stats.totalCount > 0 ? undefined : { index: false, follow: true },
     openGraph: { type: "website", title, description, url, siteName: SITE_NAME },
     twitter: { card: "summary_large_image", title, description },
   };
@@ -118,7 +119,7 @@ async function BusinessContent({ params }: { params: Params }) {
     supabase
       .from("reviews")
       .select(
-        "id, role, employment_type, employment_basis, period_month, period_year, pay_type, hourly_rate, got_payslip, cash_no_receipt, unpaid_trial, counts_88_days, weekly_hours, tags, comment, created_at",
+        `${PUBLIC_REVIEW_COLUMNS}, created_at`,
       )
       .eq("business_id", business.id)
       .eq("status", "published")
@@ -190,9 +191,13 @@ async function BusinessContent({ params }: { params: Params }) {
               <span className="sr-only"> out of 5</span>
             </span>
             <span className="text-sm text-muted-foreground">
-              from {stats.reviewCount}{" "}
-              {stats.reviewCount === 1 ? "review" : "reviews"}
+              from {reviewsLabel(stats)}
             </span>
+          </p>
+        ) : stats.reviewCount > 0 ? (
+          // Reseñas sin ratings (opcionales desde el form v2): sin puntaje.
+          <p className="text-sm text-muted-foreground">
+            {reviewsLabel(stats)}
           </p>
         ) : (
           <p className="text-sm text-muted-foreground">No reviews yet</p>
@@ -258,6 +263,18 @@ async function BusinessContent({ params }: { params: Params }) {
       )}
     </article>
   );
+}
+
+/**
+ * "4 reviews" o, si los agregados usan solo los últimos 12 meses,
+ * "4 reviews in the last 12 months".
+ */
+function reviewsLabel(stats: ReviewStats): string {
+  const n = stats.reviewCount;
+  const label = `${n} ${n === 1 ? "review" : "reviews"}`;
+  return stats.windowed && stats.totalCount > n
+    ? `${label} in the last 12 months`
+    : label;
 }
 
 function Facts({ stats }: { stats: ReviewStats }) {

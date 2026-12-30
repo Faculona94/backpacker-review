@@ -5,10 +5,12 @@ import { revalidatePath } from "next/cache";
 import { getUserId } from "@/lib/auth";
 import { HIDDEN_OPEN_STATUS_FILTER } from "@/lib/constants";
 import { decideStatus, reasonMessages } from "@/lib/moderation";
+import { reviewMode } from "@/lib/review-rules";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { verifyTurnstile } from "@/lib/turnstile";
 
+import { findQuarterReview } from "./existing";
 import { reviewFormFields, reviewSchema, type ReviewFormState } from "./schema";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -16,10 +18,17 @@ const SAVE_ERROR: ReviewFormState = {
   status: "error",
   messages: ["We couldn't save your review. Try again in a minute."],
 };
+const BLOCKED: ReviewFormState = {
+  status: "error",
+  messages: [
+    "Your review of this place this quarter was taken down. You can leave a new one next quarter.",
+  ],
+};
 
 /**
- * Crea la reseña o, si el autor ya tiene una `held` en este negocio, la edita.
- * El status lo decide siempre `decideStatus` acá; el cliente nunca lo envía.
+ * Crea la reseña o, si el autor ya tiene una en este negocio en el trimestre
+ * (publicada o en revisión), la edita. El status lo decide siempre
+ * `decideStatus` acá; el cliente nunca lo envía.
  */
 export async function saveReview(
   _prev: ReviewFormState,
@@ -27,7 +36,7 @@ export async function saveReview(
 ): Promise<ReviewFormState> {
   const userId = await getUserId();
   if (!userId) {
-    return { status: "error", messages: ["Log in to leave a review."] };
+    return { status: "error", messages: ["Log in to publish your review."] };
   }
 
   const parsed = reviewSchema.safeParse(reviewFormFields(formData));
@@ -63,24 +72,16 @@ export async function saveReview(
     };
   }
 
-  const admin = createAdminClient();
-
-  // 1 reseña por negocio por usuario; solo se puede editar mientras está `held`.
-  const { data: existing, error: existingError } = await admin
-    .from("reviews")
-    .select("id, status")
-    .eq("author_id", userId)
-    .eq("business_id", business.id)
-    .order("created_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
+  // 1 reseña por usuario / negocio / trimestre (también lo garantiza el índice único).
+  const { review: existing, error: existingError } = await findQuarterReview(
+    userId,
+    business.id,
+  );
   if (existingError) return SAVE_ERROR;
-  if (existing && existing.status !== "held") {
-    return {
-      status: "error",
-      messages: ["You've already reviewed this place. See it in My reviews."],
-    };
-  }
+  const mode = reviewMode(existing);
+  if (mode === "blocked") return BLOCKED;
+
+  const admin = createAdminClient();
 
   // Señales de abuso.
   const { data: profile } = await admin
@@ -114,22 +115,42 @@ export async function saveReview(
     status: decision.status,
     moderation_reason: decision.reason,
   };
-  const { error } = existing
-    ? await admin
-        .from("reviews")
-        .update(row)
-        .eq("id", existing.id)
-        .eq("author_id", userId)
-        .eq("status", "held")
-    : await admin
-        .from("reviews")
-        .insert({ ...row, business_id: business.id, author_id: userId });
-  if (error) return SAVE_ERROR;
+  const { error } =
+    mode === "edit" && existing
+      ? await admin
+          .from("reviews")
+          .update({ ...row, updated_at: new Date().toISOString() })
+          .eq("id", existing.id)
+          .eq("author_id", userId)
+          .in("status", ["published", "held"])
+      : await admin
+          .from("reviews")
+          .insert({ ...row, business_id: business.id, author_id: userId });
+  if (error) {
+    // Dos envíos a la vez: el índice único frenó el segundo.
+    if (error.code === "23505") {
+      return {
+        status: "error",
+        messages: [
+          "You've already reviewed this place this quarter. Open the form again to edit it.",
+        ],
+      };
+    }
+    return SAVE_ERROR;
+  }
 
   revalidatePath(`/b/${business.slug}`);
   revalidatePath("/my-reviews");
 
-  return decision.status === "published"
-    ? { status: "published" }
-    : { status: "held", messages: reasonMessages(decision.reason) };
+  if (decision.status !== "published") {
+    return { status: "held", messages: reasonMessages(decision.reason) };
+  }
+
+  // "You're the first to report on X": esta es la única publicada del negocio.
+  const { count: published } = await admin
+    .from("reviews")
+    .select("id", { count: "exact", head: true })
+    .eq("business_id", business.id)
+    .eq("status", "published");
+  return { status: "published", first: published === 1 };
 }

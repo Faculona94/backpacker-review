@@ -24,10 +24,139 @@ export const JOB_ROLES = [
   { value: "work_for_accommodation", label: "Work for accommodation" },
   { value: "retail", label: "Retail" },
   { value: "construction", label: "Construction / labourer" },
+  { value: "mine_worker", label: "Mine / site worker" },
+  { value: "cleaner", label: "Cleaner" },
   { value: "other", label: "Other" },
 ] as const satisfies readonly Option<string>[];
 export type JobRole = (typeof JOB_ROLES)[number]["value"];
 export const JOB_ROLE_VALUES = values(JOB_ROLES);
+
+/**
+ * Tipo de trabajo (paso 1 del form) y los roles que se ofrecen para cada uno
+ * (paso 2). Un rol puede estar en varios tipos. Hostel = trabajar en el
+ * hostel, nunca la estadía como huésped.
+ */
+export const JOB_TYPES = [
+  {
+    value: "farm",
+    label: "Farm",
+    roles: [
+      "fruit_picker",
+      "packer",
+      "farmhand",
+      "pruner",
+      "machine_operator",
+      "meat_processing",
+      "work_for_accommodation",
+      "other",
+    ],
+  },
+  {
+    value: "hospitality",
+    label: "Hospitality, café or bar",
+    roles: [
+      "barista",
+      "waiter",
+      "bartender",
+      "kitchen_hand",
+      "chef",
+      "housekeeping",
+      "other",
+    ],
+  },
+  {
+    value: "hostel",
+    label: "Working at a hostel",
+    roles: [
+      "hostel_reception",
+      "housekeeping",
+      "work_for_accommodation",
+      "bartender",
+      "kitchen_hand",
+      "other",
+    ],
+  },
+  {
+    value: "construction",
+    label: "Construction",
+    roles: ["construction", "machine_operator", "other"],
+  },
+  {
+    value: "mining",
+    label: "Mining",
+    roles: ["mine_worker", "machine_operator", "kitchen_hand", "cleaner", "other"],
+  },
+  {
+    value: "cleaning",
+    label: "Cleaning",
+    roles: ["cleaner", "housekeeping", "other"],
+  },
+  { value: "other", label: "Other", roles: ["retail", "other"] },
+] as const satisfies readonly (Option<string> & {
+  readonly roles: readonly JobRole[];
+})[];
+export type JobType = (typeof JOB_TYPES)[number]["value"];
+export const JOB_TYPE_VALUES = values(JOB_TYPES);
+
+/** Roles que se ofrecen para un tipo de trabajo (vacío si el tipo no existe). */
+export function rolesForJobType(jobType: string): readonly JobRole[] {
+  return JOB_TYPES.find((t) => t.value === jobType)?.roles ?? [];
+}
+
+/** ¿Recibió payslip? */
+export const PAYSLIP_OPTIONS = [
+  { value: "yes", label: "Yes" },
+  { value: "sometimes", label: "Sometimes" },
+  { value: "no", label: "No" },
+] as const satisfies readonly Option<string>[];
+export type PayslipOption = (typeof PAYSLIP_OPTIONS)[number]["value"];
+export const PAYSLIP_VALUES = values(PAYSLIP_OPTIONS);
+
+/** ¿Le pagaron superannuation? */
+export const SUPER_OPTIONS = [
+  { value: "yes", label: "Yes" },
+  { value: "no", label: "No" },
+  { value: "unsure", label: "Not sure" },
+] as const satisfies readonly Option<string>[];
+export type SuperOption = (typeof SUPER_OPTIONS)[number]["value"];
+export const SUPER_VALUES = values(SUPER_OPTIONS);
+
+/** ¿Trial no pago? (`unpaid_trial` = cualquiera menos `none`). */
+export const TRIAL_LENGTHS = [
+  { value: "none", label: "No" },
+  { value: "few_hours", label: "A few hours" },
+  { value: "day_or_more", label: "A day or more" },
+] as const satisfies readonly Option<string>[];
+export type TrialLength = (typeof TRIAL_LENGTHS)[number]["value"];
+export const TRIAL_LENGTH_VALUES = values(TRIAL_LENGTHS);
+
+/** Unidad de la paga por pieza ("$2.50 per bucket"). */
+export const PIECE_UNITS = [
+  { value: "bin", label: "bin" },
+  { value: "bucket", label: "bucket" },
+  { value: "crate", label: "crate" },
+  { value: "tray", label: "tray / punnet" },
+  { value: "kg", label: "kg" },
+  { value: "tree", label: "tree" },
+  { value: "vine", label: "vine" },
+  { value: "other", label: "other unit" },
+] as const satisfies readonly Option<string>[];
+export type PieceUnit = (typeof PIECE_UNITS)[number]["value"];
+export const PIECE_UNIT_VALUES = values(PIECE_UNITS);
+
+/** Rangos aceptados en el form (AUD). */
+export const PIECE_RATE_MAX = 1000;
+export const ACCOMMODATION_COST_WEEK_MAX = 2000;
+
+/** Tiempo estimado que se muestra en el form ("~2 min"). */
+export const REVIEW_FORM_MINUTES = 2;
+
+/**
+ * Agregados de la ficha: si un negocio tiene al menos esta cantidad de reseñas
+ * publicadas en los últimos 12 meses, se calculan solo con esas. Espejo de la
+ * vista `business_review_stats` (migración review_form_v2): cambiar ambos.
+ */
+export const REVIEW_WINDOW_MIN_RECENT = 3;
 
 export const EMPLOYMENT_TYPES = [
   { value: "current", label: "Current employee" },
@@ -261,6 +390,18 @@ export const REVIEW_TAGS = [
 ] as const satisfies readonly TagOption<string>[];
 export type ReviewTag = (typeof REVIEW_TAGS)[number]["value"];
 export const REVIEW_TAG_VALUES = values(REVIEW_TAGS);
+
+/**
+ * Tags que repiten una pregunta del form v2 (Fase 8.9): no se ofrecen en el
+ * paso de pros/cons, pero siguen válidos para las reseñas anteriores.
+ */
+export const REVIEW_TAGS_COVERED_BY_FORM = [
+  "paid_on_time",
+  "late_pay",
+  "super_paid",
+  "accommodation_provided",
+  "rent_deducted_from_pay",
+] as const satisfies readonly ReviewTag[];
 
 export const REVIEW_COMMENT_MAX = 1000;
 

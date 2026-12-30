@@ -19,6 +19,19 @@ export type ReviewStats = {
   minHourlyCasual: number | null;
   minHourlyOther: number | null;
   lastReviewAt: string | null;
+  /** Todas las publicadas; `reviewCount` es la base de los agregados. */
+  totalCount: number;
+  /** Los agregados salen solo de los últimos 12 meses. */
+  windowed: boolean;
+  paidOnTimeYes: number;
+  paidOnTimeAnswered: number;
+  superYes: number;
+  /** Respondieron sí o no (sin "Not sure"). */
+  superAnswered: number;
+  accommodationYes: number;
+  accommodationAnswered: number;
+  avgAccommodationCost: number | null;
+  accommodationDeductedCount: number;
 };
 
 /** Fila cruda de la vista (todas las columnas llegan nullable). */
@@ -37,10 +50,20 @@ export type ReviewStatsRow = {
   min_hourly_casual: number | null;
   min_hourly_other: number | null;
   last_review_at: string | null;
+  total_count: number | null;
+  windowed: boolean | null;
+  paid_on_time_yes: number | null;
+  paid_on_time_answered: number | null;
+  super_yes: number | null;
+  super_answered: number | null;
+  accommodation_yes: number | null;
+  accommodation_answered: number | null;
+  avg_accommodation_cost: number | null;
+  accommodation_deducted_count: number | null;
 };
 
 export const STATS_COLUMNS =
-  "review_count, avg_pay, avg_conditions, avg_treatment, avg_accommodation, payslip_count, counts_88_yes, counts_88_applicable, unpaid_trial_count, hourly_count, avg_hourly, min_hourly_casual, min_hourly_other, last_review_at";
+  "review_count, avg_pay, avg_conditions, avg_treatment, avg_accommodation, payslip_count, counts_88_yes, counts_88_applicable, unpaid_trial_count, hourly_count, avg_hourly, min_hourly_casual, min_hourly_other, last_review_at, total_count, windowed, paid_on_time_yes, paid_on_time_answered, super_yes, super_answered, accommodation_yes, accommodation_answered, avg_accommodation_cost, accommodation_deducted_count";
 
 export function toStats(row: ReviewStatsRow | null | undefined): ReviewStats {
   return {
@@ -58,6 +81,16 @@ export function toStats(row: ReviewStatsRow | null | undefined): ReviewStats {
     minHourlyCasual: row?.min_hourly_casual ?? null,
     minHourlyOther: row?.min_hourly_other ?? null,
     lastReviewAt: row?.last_review_at ?? null,
+    totalCount: row?.total_count ?? row?.review_count ?? 0,
+    windowed: row?.windowed ?? false,
+    paidOnTimeYes: row?.paid_on_time_yes ?? 0,
+    paidOnTimeAnswered: row?.paid_on_time_answered ?? 0,
+    superYes: row?.super_yes ?? 0,
+    superAnswered: row?.super_answered ?? 0,
+    accommodationYes: row?.accommodation_yes ?? 0,
+    accommodationAnswered: row?.accommodation_answered ?? 0,
+    avgAccommodationCost: row?.avg_accommodation_cost ?? null,
+    accommodationDeductedCount: row?.accommodation_deducted_count ?? 0,
   };
 }
 
@@ -90,7 +123,15 @@ export function belowMinimumWage(s: ReviewStats): boolean {
 }
 
 export type FactTile = {
-  key: "pay" | "88_days" | "payslip" | "unpaid_trial";
+  key:
+    | "pay"
+    | "88_days"
+    | "payslip"
+    | "unpaid_trial"
+    | "paid_on_time"
+    | "super"
+    | "accommodation"
+    | "rent_deducted";
   label: string;
   value: string;
   tone: "good" | "bad" | "neutral";
@@ -168,7 +209,50 @@ export function factTiles(s: ReviewStats): FactTile[] {
           tone: "good",
         };
 
-  return [pay, days88, payslip, trial];
+  const tiles = [pay, days88, payslip, trial];
+
+  // Hechos del form v2 (Fase 8.9): solo si alguien respondió.
+  if (s.paidOnTimeAnswered > 0) {
+    tiles.push(
+      majorityFact(
+        "paid_on_time",
+        "Paid on time",
+        "Paid late",
+        s.paidOnTimeYes,
+        s.paidOnTimeAnswered,
+      ),
+    );
+  }
+  if (s.superAnswered > 0) {
+    tiles.push(
+      majorityFact("super", "Super paid", "Super not paid", s.superYes, s.superAnswered),
+    );
+  }
+  if (s.accommodationYes > 0) {
+    tiles.push({
+      key: "accommodation",
+      label:
+        s.avgAccommodationCost !== null
+          ? `Accommodation · avg ${weekly(s.avgAccommodationCost)}`
+          : "Accommodation provided",
+      value: ofTotal(s.accommodationYes, s.accommodationAnswered),
+      tone: "neutral",
+    });
+  }
+  if (s.accommodationDeductedCount > 0) {
+    tiles.push({
+      key: "rent_deducted",
+      label: "Rent taken from pay",
+      value: ofTotal(s.accommodationDeductedCount, s.accommodationYes),
+      tone: "bad",
+    });
+  }
+  return tiles;
+}
+
+/** "$150/wk" */
+export function weekly(amount: number): string {
+  return `$${Math.round(amount)}/wk`;
 }
 
 /** Descripción con hechos para metadata / compartir. */

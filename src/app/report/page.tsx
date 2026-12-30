@@ -3,7 +3,10 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { z } from "zod";
 
-import { ReviewCard } from "@/components/business/review-card";
+import {
+  PUBLIC_REVIEW_COLUMNS,
+  ReviewCard,
+} from "@/components/business/review-card";
 import { ReportForm } from "@/components/report/report-form";
 import { ListingCard } from "@/components/services/listing-card";
 import { Button } from "@/components/ui/button";
@@ -64,7 +67,7 @@ async function ReportContent({
   const { data: review } = await supabase
     .from("reviews")
     .select(
-      "id, role, employment_type, employment_basis, period_month, period_year, pay_type, hourly_rate, got_payslip, cash_no_receipt, unpaid_trial, counts_88_days, weekly_hours, tags, comment, businesses (slug, name)",
+      `${PUBLIC_REVIEW_COLUMNS}, businesses (slug, name)`,
     )
     .eq("id", reviewId.data)
     .eq("status", "published")
