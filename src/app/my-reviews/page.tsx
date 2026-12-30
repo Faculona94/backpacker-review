@@ -9,6 +9,7 @@ import { PageSpinner } from "@/components/ui/spinner";
 import { requireUser } from "@/lib/auth";
 import { JOB_ROLES, type ReviewStatus } from "@/lib/constants";
 import { isAuthorDeleted, reasonMessages } from "@/lib/moderation";
+import { quarterStart } from "@/lib/review-rules";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { cn } from "@/lib/utils";
 
@@ -65,7 +66,7 @@ async function MyReviewsList() {
   const { data } = await createAdminClient()
     .from("reviews")
     .select(
-      "id, role, status, moderation_reason, created_at, businesses (slug, name)",
+      "id, role, status, moderation_reason, created_at, quarter, businesses (slug, name)",
     )
     .eq("author_id", userId)
     .order("created_at", { ascending: false });
@@ -73,6 +74,8 @@ async function MyReviewsList() {
   const reviews = (data ?? []).filter(
     (r) => !isAuthorDeleted(r.moderation_reason),
   );
+  // 1 reseña por negocio por trimestre: la del trimestre actual se puede editar.
+  const thisQuarter = quarterStart(new Date());
 
   if (reviews.length === 0) {
     return (
@@ -148,13 +151,15 @@ async function MyReviewsList() {
                     </ul>
                   )}
                 </div>
-                {r.businesses && (
-                  <Button asChild variant="outline" className="w-full">
-                    <Link href={`/b/${r.businesses.slug}/review`}>Edit</Link>
-                  </Button>
-                )}
               </>
             )}
+            {r.businesses &&
+              (r.status === "held" || r.status === "published") &&
+              r.quarter === thisQuarter && (
+                <Button asChild variant="outline" className="w-full">
+                  <Link href={`/b/${r.businesses.slug}/review`}>Edit</Link>
+                </Button>
+              )}
             {status.note && (
               <p className="text-sm text-muted-foreground">{status.note}</p>
             )}

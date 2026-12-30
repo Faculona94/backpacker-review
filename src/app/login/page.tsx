@@ -38,6 +38,8 @@ async function LoginContent({ searchParams }: { searchParams: SearchParams }) {
 
   const error = typeof params.error === "string" ? ERRORS[params.error] : null;
   const sent = params.sent === "1";
+  // Viene de "Log in to publish" del form de reseña (borrador en localStorage).
+  const fromReview = /^\/b\/[^/]+\/review/.test(next);
 
   return (
     <section className="mx-auto flex w-full max-w-sm flex-col gap-6">
@@ -47,6 +49,12 @@ async function LoginContent({ searchParams }: { searchParams: SearchParams }) {
           You need an account to leave a review. Your name and email are never
           shown.
         </p>
+        {fromReview && (
+          <p className="text-sm font-semibold">
+            Your answers are saved on this device. Open the email link in this
+            same browser to publish.
+          </p>
+        )}
       </div>
 
       {error && (

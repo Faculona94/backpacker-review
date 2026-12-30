@@ -5,17 +5,17 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
 import { TrackEvent } from "@/components/analytics/track-event";
-import {
-  ReviewForm,
-  type ReviewFormValues,
-} from "@/components/review/review-form";
+import { ReviewForm } from "@/components/review/review-form";
 import { Button } from "@/components/ui/button";
 import { PageSpinner } from "@/components/ui/spinner";
-import { requireUser } from "@/lib/auth";
+import { getUserId } from "@/lib/auth";
 import { HIDDEN_OPEN_STATUS_FILTER } from "@/lib/constants";
 import { reasonMessages } from "@/lib/moderation";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { reviewMode } from "@/lib/review-rules";
 import { createClient } from "@/lib/supabase/server";
+
+import { findQuarterReview } from "./existing";
+import { toFormValues } from "./schema";
 
 export const metadata: Metadata = {
   title: "Leave a review · BackpackerReview",
@@ -23,40 +23,49 @@ export const metadata: Metadata = {
 };
 
 type Params = Promise<{ slug: string }>;
+type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
-export default function ReviewPage({ params }: { params: Params }) {
+export default function ReviewPage({
+  params,
+  searchParams,
+}: {
+  params: Params;
+  searchParams: SearchParams;
+}) {
   return (
     <Suspense fallback={<PageSpinner />}>
-      <ReviewContent params={params} />
+      <ReviewContent params={params} searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function ReviewContent({ params }: { params: Params }) {
-  const { slug } = await params;
-  const userId = await requireUser(`/b/${slug}/review`);
+/**
+ * El form se completa sin sesión (Fase 8.9): el login se pide al publicar y
+ * vuelve acá con `?publish=1` para retomar el borrador en el último paso.
+ */
+async function ReviewContent({
+  params,
+  searchParams,
+}: {
+  params: Params;
+  searchParams: SearchParams;
+}) {
+  const [{ slug }, query] = await Promise.all([params, searchParams]);
 
   const supabase = await createClient();
   const { data: business } = await supabase
     .from("businesses")
-    .select("id, slug, name")
+    .select("id, slug, name, category")
     .eq("slug", slug)
     .not("open_status", "in", HIDDEN_OPEN_STATUS_FILTER)
     .maybeSingle();
   if (!business) notFound();
 
-  // moderation_reason no se expone por la API pública: se lee con el cliente
-  // admin, filtrando por el autor.
-  const { data: existing } = await createAdminClient()
-    .from("reviews")
-    .select(
-      "role, employment_type, employment_basis, period_month, period_year, pay_type, hourly_rate, weekly_hours, got_payslip, cash_no_receipt, unpaid_trial, counts_88_days, rating_pay, rating_conditions, rating_treatment, rating_accommodation, tags, comment, status, moderation_reason",
-    )
-    .eq("author_id", userId)
-    .eq("business_id", business.id)
-    .order("created_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
+  const userId = await getUserId();
+  const existing = userId
+    ? (await findQuarterReview(userId, business.id)).review
+    : null;
+  const mode = reviewMode(existing);
 
   return (
     <section className="mx-auto flex w-full max-w-sm flex-col gap-6">
@@ -73,19 +82,19 @@ async function ReviewContent({ params }: { params: Params }) {
         </Button>
         <div className="flex flex-col">
           <span className="text-xs font-medium text-muted-foreground">
-            Reviewing
+            {mode === "edit" ? "Editing your review of" : "Reviewing"}
           </span>
           <h1 className="text-base font-bold">{business.name}</h1>
         </div>
       </div>
 
-      {existing && existing.status !== "held" ? (
+      {mode === "blocked" ? (
         <div className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-4">
           <p className="text-sm font-semibold">
-            You&apos;ve already reviewed this place.
+            Your review of this place this quarter was taken down.
           </p>
           <p className="text-sm text-muted-foreground">
-            You can leave one review per business.
+            You can leave a new one next quarter.
           </p>
           <Button asChild variant="outline" className="w-full">
             <Link href="/my-reviews">Go to My reviews</Link>
@@ -95,13 +104,16 @@ async function ReviewContent({ params }: { params: Params }) {
         <>
           <TrackEvent
             event="start_review"
-            properties={{ slug: business.slug, editing: existing !== null }}
+            properties={{ slug: business.slug, editing: mode === "edit" }}
           />
           <ReviewForm
             business={{ slug: business.slug, name: business.name }}
+            isHostel={/hostel/i.test(business.category ?? "")}
+            signedIn={userId !== null}
+            resume={query.publish === "1"}
             initial={existing ? toFormValues(existing) : null}
             heldMessages={
-              existing
+              existing?.status === "held"
                 ? withFallback(reasonMessages(existing.moderation_reason))
                 : null
             }
@@ -115,48 +127,3 @@ async function ReviewContent({ params }: { params: Params }) {
 
 const withFallback = (messages: string[]) =>
   messages.length > 0 ? messages : ["We're taking a closer look at it."];
-
-const str = (v: number | null) => (v === null ? "" : String(v));
-const yesNo = (v: boolean) => (v ? "yes" : "no");
-
-function toFormValues(r: {
-  role: string;
-  employment_type: string;
-  employment_basis: string | null;
-  period_month: number | null;
-  period_year: number | null;
-  pay_type: string;
-  hourly_rate: number | null;
-  weekly_hours: number | null;
-  got_payslip: boolean;
-  cash_no_receipt: boolean;
-  unpaid_trial: boolean;
-  counts_88_days: string;
-  rating_pay: number;
-  rating_conditions: number;
-  rating_treatment: number;
-  rating_accommodation: number | null;
-  tags: string[];
-  comment: string | null;
-}): ReviewFormValues {
-  return {
-    role: r.role,
-    employment_type: r.employment_type,
-    employment_basis: r.employment_basis ?? "",
-    period_month: str(r.period_month),
-    period_year: str(r.period_year),
-    pay_type: r.pay_type,
-    hourly_rate: str(r.hourly_rate),
-    weekly_hours: str(r.weekly_hours),
-    got_payslip: yesNo(r.got_payslip),
-    cash_no_receipt: yesNo(r.cash_no_receipt),
-    unpaid_trial: yesNo(r.unpaid_trial),
-    counts_88_days: r.counts_88_days,
-    rating_pay: String(r.rating_pay),
-    rating_conditions: String(r.rating_conditions),
-    rating_treatment: String(r.rating_treatment),
-    rating_accommodation: str(r.rating_accommodation),
-    tags: r.tags,
-    comment: r.comment ?? "",
-  };
-}

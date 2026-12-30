@@ -4,9 +4,10 @@ import { NextResponse, type NextRequest } from "next/server";
 import type { Database } from "./database.types";
 import { getSupabaseEnv } from "./env";
 
+// `/b/<slug>/review` no va: el form se completa sin sesión y pide login al
+// publicar (Fase 8.9).
 const PROTECTED = [
   /^\/admin(\/|$)/,
-  /^\/b\/[^/]+\/review(\/|$)/,
   /^\/business\/new(\/|$)/,
   /^\/my-reviews(\/|$)/,
   /^\/my-listings(\/|$)/,

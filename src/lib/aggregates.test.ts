@@ -28,6 +28,16 @@ const stats = (over: Partial<ReviewStats> = {}): ReviewStats => ({
     min_hourly_casual: null,
     min_hourly_other: 29,
     last_review_at: null,
+    total_count: 4,
+    windowed: false,
+    paid_on_time_yes: 0,
+    paid_on_time_answered: 0,
+    super_yes: 0,
+    super_answered: 0,
+    accommodation_yes: 0,
+    accommodation_answered: 0,
+    avg_accommodation_cost: null,
+    accommodation_deducted_count: 0,
   }),
   ...over,
 });
@@ -119,6 +129,88 @@ describe("factTiles", () => {
     const t = byKey(stats({ avgHourly: null, counts88Applicable: 0 }));
     assert.equal(t.pay.value, "Piece rate");
     assert.equal(t["88_days"].tone, "neutral");
+  });
+
+  it("adds no v2 tiles when nobody answered those questions", () => {
+    assert.deepEqual(
+      factTiles(stats()).map((t) => t.key),
+      ["pay", "88_days", "payslip", "unpaid_trial"],
+    );
+  });
+
+  it("adds paid on time and super by majority of those who answered", () => {
+    const t = byKey(
+      stats({ paidOnTimeYes: 1, paidOnTimeAnswered: 3, superYes: 2, superAnswered: 3 }),
+    );
+    assert.deepEqual(t.paid_on_time, {
+      key: "paid_on_time",
+      label: "Paid late",
+      value: "2 of 3",
+      tone: "bad",
+    });
+    assert.equal(t.super.label, "Super paid");
+    assert.equal(t.super.value, "2 of 3");
+  });
+
+  it("shows accommodation with the average rent and deductions", () => {
+    const t = byKey(
+      stats({
+        accommodationYes: 2,
+        accommodationAnswered: 3,
+        avgAccommodationCost: 152.5,
+        accommodationDeductedCount: 1,
+      }),
+    );
+    assert.equal(t.accommodation.label, "Accommodation · avg $153/wk");
+    assert.equal(t.accommodation.value, "2 of 3");
+    assert.deepEqual(t.rent_deducted, {
+      key: "rent_deducted",
+      label: "Rent taken from pay",
+      value: "1 of 2",
+      tone: "bad",
+    });
+  });
+
+  it("skips accommodation when nobody had it", () => {
+    const t = byKey(stats({ accommodationAnswered: 2 }));
+    assert.equal(t.accommodation, undefined);
+    assert.equal(t.rent_deducted, undefined);
+  });
+});
+
+describe("toStats (v2 columns)", () => {
+  it("falls back to review_count for the total and defaults the new facts", () => {
+    const s = toStats({
+      review_count: 2,
+      avg_pay: null,
+      avg_conditions: null,
+      avg_treatment: null,
+      avg_accommodation: null,
+      payslip_count: 1,
+      counts_88_yes: 0,
+      counts_88_applicable: 0,
+      unpaid_trial_count: 0,
+      hourly_count: 0,
+      avg_hourly: null,
+      min_hourly_casual: null,
+      min_hourly_other: null,
+      last_review_at: null,
+      total_count: null,
+      windowed: null,
+      paid_on_time_yes: null,
+      paid_on_time_answered: null,
+      super_yes: null,
+      super_answered: null,
+      accommodation_yes: null,
+      accommodation_answered: null,
+      avg_accommodation_cost: null,
+      accommodation_deducted_count: null,
+    });
+    assert.equal(s.totalCount, 2);
+    assert.equal(s.windowed, false);
+    assert.equal(s.paidOnTimeAnswered, 0);
+    // Sin ratings (opcionales en el form v2) no hay puntaje.
+    assert.equal(overallScore(s), null);
   });
 });
 

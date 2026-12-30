@@ -254,6 +254,9 @@ export type Database = {
       }
       reviews: {
         Row: {
+          accommodation_cost_week: number | null
+          accommodation_deducted: boolean | null
+          accommodation_provided: boolean | null
           author_id: string
           business_id: string
           cash_no_receipt: boolean
@@ -265,22 +268,33 @@ export type Database = {
           got_payslip: boolean
           hourly_rate: number | null
           id: string
+          job_type: string | null
           moderation_reason: string | null
+          paid_on_time: boolean | null
           pay_type: string
+          payslip: string | null
           period_month: number | null
           period_year: number | null
+          piece_rate: number | null
+          piece_unit: string | null
+          quarter: string | null
           rating_accommodation: number | null
-          rating_conditions: number
-          rating_pay: number
-          rating_treatment: number
+          rating_conditions: number | null
+          rating_pay: number | null
+          rating_treatment: number | null
           role: string
           status: string
+          super_paid: string | null
           tags: string[]
+          trial_length: string | null
           unpaid_trial: boolean
           updated_at: string
           weekly_hours: number | null
         }
         Insert: {
+          accommodation_cost_week?: number | null
+          accommodation_deducted?: boolean | null
+          accommodation_provided?: boolean | null
           author_id?: string
           business_id: string
           cash_no_receipt: boolean
@@ -292,22 +306,33 @@ export type Database = {
           got_payslip: boolean
           hourly_rate?: number | null
           id?: string
+          job_type?: string | null
           moderation_reason?: string | null
+          paid_on_time?: boolean | null
           pay_type: string
+          payslip?: string | null
           period_month?: number | null
           period_year?: number | null
+          piece_rate?: number | null
+          piece_unit?: string | null
+          quarter?: never
           rating_accommodation?: number | null
-          rating_conditions: number
-          rating_pay: number
-          rating_treatment: number
+          rating_conditions?: number | null
+          rating_pay?: number | null
+          rating_treatment?: number | null
           role: string
           status?: string
+          super_paid?: string | null
           tags?: string[]
+          trial_length?: string | null
           unpaid_trial: boolean
           updated_at?: string
           weekly_hours?: number | null
         }
         Update: {
+          accommodation_cost_week?: number | null
+          accommodation_deducted?: boolean | null
+          accommodation_provided?: boolean | null
           author_id?: string
           business_id?: string
           cash_no_receipt?: boolean
@@ -319,17 +344,25 @@ export type Database = {
           got_payslip?: boolean
           hourly_rate?: number | null
           id?: string
+          job_type?: string | null
           moderation_reason?: string | null
+          paid_on_time?: boolean | null
           pay_type?: string
+          payslip?: string | null
           period_month?: number | null
           period_year?: number | null
+          piece_rate?: number | null
+          piece_unit?: string | null
+          quarter?: never
           rating_accommodation?: number | null
-          rating_conditions?: number
-          rating_pay?: number
-          rating_treatment?: number
+          rating_conditions?: number | null
+          rating_pay?: number | null
+          rating_treatment?: number | null
           role?: string
           status?: string
+          super_paid?: string | null
           tags?: string[]
+          trial_length?: string | null
           unpaid_trial?: boolean
           updated_at?: string
           weekly_hours?: number | null
@@ -355,7 +388,11 @@ export type Database = {
     Views: {
       business_review_stats: {
         Row: {
+          accommodation_answered: number | null
+          accommodation_deducted_count: number | null
+          accommodation_yes: number | null
           avg_accommodation: number | null
+          avg_accommodation_cost: number | null
           avg_conditions: number | null
           avg_hourly: number | null
           avg_pay: number | null
@@ -367,9 +404,15 @@ export type Database = {
           last_review_at: string | null
           min_hourly_casual: number | null
           min_hourly_other: number | null
+          paid_on_time_answered: number | null
+          paid_on_time_yes: number | null
           payslip_count: number | null
           review_count: number | null
+          super_answered: number | null
+          super_yes: number | null
+          total_count: number | null
           unpaid_trial_count: number | null
+          windowed: boolean | null
         }
         Relationships: [
           {

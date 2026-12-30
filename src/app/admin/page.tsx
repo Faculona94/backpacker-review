@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 
 import {
+  PUBLIC_REVIEW_COLUMNS,
   ReviewCard,
   type PublicReview,
 } from "@/components/business/review-card";
@@ -34,7 +35,7 @@ export const metadata: Metadata = {
 };
 
 const REVIEW_FIELDS =
-  "id, role, employment_type, employment_basis, period_month, period_year, pay_type, hourly_rate, got_payslip, cash_no_receipt, unpaid_trial, counts_88_days, weekly_hours, tags, comment, status, moderation_reason, created_at, businesses (slug, name)";
+  `${PUBLIC_REVIEW_COLUMNS}, status, moderation_reason, created_at, businesses (slug, name)` as const;
 
 const LISTING_FIELDS =
   "id, title, description, category, contact, locality, region, lat, lng, status, moderation_reason, created_at, expires_at";
